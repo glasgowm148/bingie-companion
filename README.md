@@ -1,6 +1,6 @@
 # Bingie Companion
 
-Source candidate: **0.1.3**. The installation links below refer to the existing 0.1.2 release; local builds use the version in `addon.xml`.
+Source candidate: **0.1.4**. The installation links below refer to the existing 0.1.2 release; local builds use the version in `addon.xml`.
 
 Optional, reusable companions for [Bingie Experience](https://github.com/glasgowm148/skin.bingie).
 The skin owns its controls; these packages provide Android voice input, guide navigation and
@@ -79,7 +79,8 @@ plugin://script.bingie.companion/?mode=continue
 
 In this add-on's settings, configure up to three video-folder URLs from add-ons you already use
 (`plugin://` or `videodb://`). Each source must already provide the appropriate Continue Watching
-listing. No source is selected automatically. Requests run those add-ons' directory handlers.
+listing. The widget rejects its own URL as a source to prevent recursive requests.
+No source is selected automatically. Requests run those add-ons' directory handlers.
 Original playback URLs and resume points are retained. Duplicates prefer a resumable item; completed
 items without a resume point are omitted. A failed source does not erase another source's results.
 If every configured source fails, the directory reports failure rather than caching a false empty list.

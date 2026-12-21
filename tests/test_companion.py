@@ -199,8 +199,19 @@ class ContinueWatchingTests(unittest.TestCase):
         self.assertEqual(kodi.calls, [])
         for source in ('https://example.invalid/history', 'http://user:secret@example.invalid/',
                        'file:///other-profile/history', 'special://masterprofile/history',
-                       'plugin://', 'videodb://'):
+                       'plugin://', 'plugin:///folder', 'videodb://', 'videodb:///'):
             self.assertFalse(continuing.allowed_source(source))
+
+    def test_widget_cannot_request_itself_as_a_source(self):
+        kodi = Kodi(replies={'plugin://other/': listing('plugin://other/play')})
+        rows, failures = continuing.load_rows(kodi, addon({
+            'source1': 'plugin://script.bingie.companion/?mode=continue',
+            'source2': 'plugin://SCRIPT.BINGIE.COMPANION/',
+            'source3': 'plugin://other/'}))
+        self.assertEqual(failures, 2)
+        self.assertEqual([c['params']['directory'] for c in kodi.calls], ['plugin://other/'])
+        self.assertEqual([row['file'] for row in rows], ['plugin://other/play'])
+        self.assertTrue(continuing.allowed_source('videodb://tvshows/titles/'))
 
     def test_malformed_rows_are_ignored_without_breaking_other_items(self):
         valid = {'title': 'Example', 'season': 1, 'episode': 2, 'file': 'plugin://a/'}
@@ -212,6 +223,14 @@ class ContinueWatchingTests(unittest.TestCase):
         b = dict(a, file='plugin://b/?signed=a%26b', resume={'position': 30, 'total': 100}, playcount=1)
         self.assertEqual(continuing.merge([[a], [b]]), [b])
         self.assertEqual(continuing.merge([[b], [a]]), [b])
+
+    def test_invalid_progress_cannot_replace_a_playable_duplicate(self):
+        valid = {'title': 'Example', 'file': 'plugin://a/play'}
+        for position in ('NaN', 'Infinity', 10 ** 400, True, -1, [], 'n/a'):
+            with self.subTest(position=position):
+                other = dict(valid, file='plugin://b/play', resume={'position': position})
+                self.assertEqual(continuing.merge([[valid, other]]), [valid])
+        self.assertEqual(continuing.merge([[dict(valid, playcount='0')]]), [dict(valid, playcount='0')])
 
     def test_watched_without_resume_is_removed_but_different_episodes_remain(self):
         a = {'showtitle': 'Example', 'season': 1, 'episode': 2, 'file': 'plugin://a/'}
@@ -261,6 +280,35 @@ def listing(*files):
 
 
 class ServeTests(unittest.TestCase):
+    def test_invalid_metadata_cannot_interrupt_a_healthy_listing(self):
+        url = 'plugin://a/play?escaped=a%26b'
+        items = [{'file': url, 'label': [], 'title': 'Episode', 'showtitle': {},
+                  'resume': {'position': '12.5', 'total': ['bad']}, 'season': True,
+                  'episode': 10 ** 30, 'art': {'thumb': 'image://example', 'fanart': None}}]
+        kodi = Kodi(replies={'plugin://a/': {'files': items}, 'plugin://b/': listing('plugin://b/1')})
+        plugin = FakePlugin(kodi, {'source1': 'plugin://a/', 'source2': 'plugin://b/'})
+        item = Mock()
+        create = Mock(side_effect=[item, Mock()])
+        plugin.modules['xbmcgui'].ListItem = create
+        self.assertEqual(plugin.serve(), [(7, True)])
+        self.assertEqual(plugin.items, [url, 'plugin://b/1'])
+        self.assertEqual(create.call_args_list[0].kwargs['label'], 'Episode')
+        item.setArt.assert_called_once_with({'thumb': 'image://example'})
+        info = item.getVideoInfoTag.return_value
+        info.setResumePoint.assert_called_once_with(12.5, 0.0)
+        info.setSeason.assert_not_called()
+        info.setEpisode.assert_not_called()
+        info.setTvShowTitle.assert_called_once_with('')
+
+    def test_mixed_directory_retains_valid_items_and_rejects_unusable_only(self):
+        for files, success in (([None, {'file': 'plugin://a/1'}], True),
+                               ([{'file': '   '}, {'file': 0}], False)):
+            with self.subTest(files=files):
+                plugin = FakePlugin(Kodi(replies={'plugin://a/': {'files': files}}),
+                                    {'source1': 'plugin://a/'})
+                self.assertEqual(plugin.serve(), [(7, success)])
+                self.assertEqual(plugin.items, ['plugin://a/1'] if success else [])
+
     def test_no_sources_is_a_successful_empty_folder(self):
         plugin = FakePlugin(Kodi(), {})
         self.assertEqual(plugin.serve(), [(7, True)])

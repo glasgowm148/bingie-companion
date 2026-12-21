@@ -1,4 +1,6 @@
 """Merge explicitly configured video folders without accounts or shared profile state."""
+import math
+import re
 import traceback
 from urllib.parse import urlsplit
 
@@ -10,20 +12,46 @@ def allowed_source(value):
         if not isinstance(value, str) or not value.strip():
             return False
         parsed = urlsplit(value)
-        # A bare ``plugin://``/``videodb://`` would ask Kodi to resolve an
-        # unspecified handler and can produce an unbounded home listing.
-        return (parsed.scheme in ('plugin', 'videodb') and
-                bool(parsed.netloc or parsed.path) and
-                not parsed.username and not parsed.password)
+        if parsed.username is not None or parsed.password is not None:
+            return False
+        if parsed.scheme == 'plugin':
+            # Asking Kodi to list this very widget would enter serve() again.
+            return (bool(re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]*', parsed.netloc)) and
+                    parsed.netloc.casefold() != 'script.bingie.companion')
+        return parsed.scheme == 'videodb' and bool(parsed.netloc or parsed.path.strip('/'))
     except ValueError:
         return False
 
 
-def resume_position(item):
+def _seconds(item, field):
+    resume = item.get('resume')
+    value = resume.get(field) if isinstance(resume, dict) else None
+    if isinstance(value, bool):
+        return 0.0
     try:
-        return max(0, float((item.get('resume') or {}).get('position') or 0))
-    except (TypeError, ValueError, AttributeError):
-        return 0
+        seconds = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return seconds if math.isfinite(seconds) and seconds > 0 else 0.0
+
+
+def resume_position(item):
+    return _seconds(item, 'position')
+
+
+def _text(row, *keys):
+    for key in keys:
+        value = row.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+    return ''
+
+
+def _playcount(row):
+    value = row.get('playcount')
+    if isinstance(value, str) and value.isdecimal() and len(value) <= 10:
+        value = int(value)
+    return value if type(value) is int and 0 <= value <= 2147483647 else None
 
 
 def item_key(item):
@@ -31,7 +59,7 @@ def item_key(item):
     if isinstance(unique, dict) and unique.get('tmdb'):
         identity = ('tmdb', str(unique['tmdb']))
     else:
-        identity = ('title', str(item.get('showtitle') or item.get('title') or item.get('label') or '').casefold())
+        identity = ('title', _text(item, 'showtitle', 'title', 'label').casefold())
     if not identity[1]:
         return ('file', item.get('file'))
     # JSON-RPC extensions occasionally return null, strings, or arrays here.
@@ -50,9 +78,9 @@ def merge(rows):
     found, order = {}, []
     for items in rows:
         for item in items:
-            if not isinstance(item, dict) or not isinstance(item.get('file'), str) or not item['file']:
+            if not isinstance(item, dict) or not _text(item, 'file'):
                 continue
-            if item.get('playcount', 0) and not resume_position(item):
+            if _playcount(item) and not resume_position(item):
                 continue
             key = item_key(item)
             if key not in found:
@@ -84,9 +112,12 @@ def load_rows(xbmc, addon):
             if not isinstance(result, dict):
                 raise ValueError('Invalid directory result')
             files = result.get('files', [])
-            if not isinstance(files, list) or any(not isinstance(item, dict) for item in files):
+            if not isinstance(files, list):
                 raise ValueError('Invalid directory entries')
-            rows.append(files)
+            valid = [item for item in files if isinstance(item, dict) and _text(item, 'file')]
+            if len(valid) != len(files):
+                failures += 1
+            rows.append(valid)
         except (RuntimeError, ValueError, TypeError, AttributeError):
             failures += 1
     return merge(rows), failures
@@ -94,18 +125,22 @@ def load_rows(xbmc, addon):
 
 def add_items(xbmcgui, xbmcplugin, handle, rows):
     for row in rows:
-        li = xbmcgui.ListItem(label=row.get('label') or row.get('title') or '', offscreen=True)
-        li.setArt(row.get('art') or {})
+        li = xbmcgui.ListItem(label=_text(row, 'label', 'title'), offscreen=True)
+        art = row.get('art')
+        if isinstance(art, dict):
+            li.setArt({k: v for k, v in art.items() if isinstance(k, str) and isinstance(v, str)})
         info = li.getVideoInfoTag()  # InfoTagVideo setters: Kodi 20+ (xbmc.python 3.0.1)
-        info.setTitle(row.get('title') or row.get('label') or '')
-        info.setTvShowTitle(row.get('showtitle') or '')
-        for key, setter in (('season', info.setSeason), ('episode', info.setEpisode),
-                            ('playcount', info.setPlaycount)):
-            if isinstance(row.get(key), int):
+        info.setTitle(_text(row, 'title', 'label'))
+        info.setTvShowTitle(_text(row, 'showtitle'))
+        for key, setter in (('season', info.setSeason), ('episode', info.setEpisode)):
+            if type(row.get(key)) is int and -1 <= row[key] <= 2147483647:
                 setter(row[key])
-        resume = row.get('resume') or {}
-        if resume_position(row):
-            info.setResumePoint(resume_position(row), float(resume.get('total') or 0))
+        count = _playcount(row)
+        if count is not None:
+            info.setPlaycount(count)
+        position = resume_position(row)
+        if position:
+            info.setResumePoint(position, _seconds(row, 'total'))
         folder = row.get('filetype') == 'directory'
         li.setProperty('IsPlayable', 'false' if folder else 'true')
         xbmcplugin.addDirectoryItem(handle, row['file'], li, isFolder=folder)

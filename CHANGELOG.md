@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.4 (unreleased)
+
+- Continue Watching keeps playable items from partially malformed directories. Invalid artwork, counters and resume times no longer interrupt the row or override a healthy duplicate.
+- Reject the widget's own route and incomplete source addresses before asking Kodi for a listing.
+
 ## 0.1.3 beta candidate — 2026-10-23
 
 - Continue Watching rejects empty source routes and malformed directory responses without losing a healthy source. Invalid episode identifiers no longer crash row deduplication.
