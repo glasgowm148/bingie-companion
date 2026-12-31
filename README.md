@@ -21,7 +21,7 @@ real TV test.
 1. Check your [Bingie Experience version](https://github.com/glasgowm148/skin.bingie#install).
    These controls need 2.0.2.16 or newer on Kodi 21, or the [Piers beta](https://github.com/glasgowm148/skin.bingie/tree/piers#install) on Kodi 22.
    Back up your layout before switching forks.
-2. In your Bingie repository, look under **Video add-ons → Bingie Companion**.
+2. In your Bingie repository, look under **Program add-ons → Bingie Companion**.
    For manual installation, copy the [companion ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/script.bingie.companion-0.1.4.zip)
    to a location Kodi can open and select it under **Add-ons → Install from zip file**.
    If prompted, enable **Settings → System → Add-ons → Unknown sources** for the install.
