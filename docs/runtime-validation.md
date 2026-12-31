@@ -42,5 +42,18 @@ permissions. Kodi 21 and other Kodi 22 builds were not validated on this device.
 - Run **Actions → Validate companions → Run workflow** for the emulator checks. Push checks
   build both Kodi packages, run the Python suite and compile and verify the Android APK.
 
-These checks used synthetic data. This release has not been tested on the reference Shield.
-The advanced coordinator remains covered by unit tests. No speech or live TV credentials were used.
+The automated checks used synthetic data. The advanced coordinator remains covered by unit tests.
+
+## Shield retest on 31 December 2026
+
+In an isolated Kodi 22 RC1 installation on Android 11, Companion 0.1.4 and Kodi Manager 0.7.45
+ran with Bingie 2.1.0.9. The on-screen microphone opened Android's speech service twice.
+It returned no match. The test used the 0.1.2 app code under a separate package ID so the
+installed app and system assistant could stay in place.
+
+After updating Bingie to 2.1.0.10, the D-pad moved both ways between the voice and keyboard
+settings. Text sent to Manager's voice endpoint reached Bingie's results. With Companion
+disabled, entering a title on the on-screen keyboard still worked.
+
+A person speaking into the remote, delivery of recognized speech and the remote's physical
+microphone button still need a separate test.

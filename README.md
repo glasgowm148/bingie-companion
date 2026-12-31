@@ -31,6 +31,8 @@ real TV test.
    Enable the Kodi companion separately in each profile where you want it; other profiles keep
    their existing fallback and voice choices.
 
+For ordinary widgets and typed search, see [Set up Bingie with your video add-on](https://github.com/glasgowm148/skin.bingie/blob/main/docs/getting-started.md).
+
 See [reference Shield validation](docs/runtime-validation.md) for the tested behavior and the
 remaining spoken-recognition acceptance checks.
 
@@ -61,8 +63,10 @@ was entered; other profiles keep typed search. Entering another profile's token 
    an existing custom voice app and your current system assistant in place.
 2. Open **Kodi voice search setup** on the TV. Enter Kodi Manager's port and token privately there,
    then save. The token stays in the app's private storage; it is not included in backups or logs.
-3. In the Kodi companion settings, enable the Android voice helper. In Bingie's Search settings,
-   enable **Show voice search button**. Choose **Search by voice** above the search keyboard.
+3. In **Bingie Companion → Configure**, turn on **Enable Android voice helper**.
+   In **Skin settings → Home screen layout**, scroll to **Search** and enable
+   **Show voice search button (Bingie Companion)**. Open Bingie's search keyboard.
+   From the letter **a**, press **Up** twice and select **Search by voice**.
 4. Allow the microphone when Android asks. Listening, partial recognition and errors appear in the
    voice overlay; the final words populate Bingie's existing search results through Kodi Manager.
    Cancelling or a recognition failure leaves typed search intact. Starting from the on-screen mic
