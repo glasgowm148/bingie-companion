@@ -5,7 +5,8 @@ import json
 import re
 
 PUBLIC = {'trakt_popular': 'popular', 'trakt_trending': 'trending'}
-SYNC = {'trakt_watchlist': 'watchlist', 'trakt_collection': 'collection'}
+SYNC = {'trakt_watchlist': 'watchlist', 'trakt_collection': 'collection', 'trakt_history': 'watched'}
+RECOMMENDATIONS = 'trakt_recommendations'
 FILTERS = ('genres', 'years', 'query', 'languages', 'countries', 'runtimes', 'studio_ids')
 TMDB_KEYS = {
     'movie': {'title': 'title', 'year': 'primary_release_date', 'rating': 'vote_average'},
@@ -15,6 +16,10 @@ TMDB_KEYS = {
 
 class IncompleteList(Exception):
     """A failed or inconsistent read must never become a cached ranking."""
+
+
+class ChangedChart(IncompleteList):
+    """Individually valid public pages disagree about the chart."""
 
 
 def ordered(rows, field, direction):
@@ -32,29 +37,37 @@ def ordered(rows, field, direction):
     return sorted(present, key=key, reverse=direction == 'desc') + missing
 
 
-def fetch_chart(request, path, kind, filters, cancelled):
+def fetch_chart(request, path, kind, filters, cancelled, *, personal=False, limit=250):
     """Follow the actual page count. Keep only small sort keys and provider IDs."""
     rows = {}
     page = 1
     expected = None
     while True:
         if cancelled():
-            raise IncompleteList
-        response = request(path, page=page, limit=250, extended='full', **filters)
+            raise IncompleteList('cancelled')
+        response = request(path, page=page, limit=100 if personal else limit, extended='full', **filters)
         if not response:
-            raise IncompleteList
+            raise IncompleteList('request failed')
         headers = response.headers
-        pages = int(headers['X-Pagination-Page-Count'])
-        total = int(headers['X-Pagination-Item-Count'])
+        entries = response.json()
+        if not isinstance(entries, list):
+            raise IncompleteList('invalid response')
+        # The recommendations endpoint can return one finite set without
+        # pagination headers. Never apply this exception to a public chart.
+        if personal and not any(k.lower().startswith('x-pagination-') for k in headers):
+            pages, total, current = 1, len(entries), 1
+        else:
+            pages = int(headers['X-Pagination-Page-Count'])
+            total = int(headers['X-Pagination-Item-Count'])
+            current = int(headers['X-Pagination-Page'])
         if expected is None:
             expected = (pages, total)
         # These finite charts normally take 2–5 calls. Refuse unbounded feeds
         # and changes to the pagination contract instead of displaying a prefix.
-        if (pages, total) != expected or not page <= pages <= 20 or int(headers['X-Pagination-Page']) != page:
-            raise IncompleteList
-        entries = response.json()
-        if not isinstance(entries, list) or not entries:
-            raise IncompleteList
+        if not 0 < pages <= 20:
+            raise IncompleteList('invalid page count')
+        if (pages, total) != expected or current != page or not entries:
+            raise ChangedChart('pagination changed at page %d' % page)
         for entry in entries:
             media = entry.get(kind, entry)
             ids = media['ids']
@@ -65,8 +78,10 @@ def fetch_chart(request, path, kind, filters, cancelled):
         if page == pages:
             break
         page += 1
-    if cancelled() or len(rows) != total:
-        raise IncompleteList
+    if cancelled():
+        raise IncompleteList('cancelled')
+    if len(rows) != total:
+        raise ChangedChart('received %d distinct titles of %d' % (len(rows), total))
     # The base helper cannot open entries without a TMDb ID either.
     return [r for r in rows.values() if r['ids'].get('tmdb')]
 
@@ -84,7 +99,14 @@ def chart(api, info, kind, params):
     rows = cache.get_cache(key)
     if rows:
         return rows
-    rows = fetch_chart(api.get_response, path, kind, filters, xbmc.Monitor().abortRequested)
+    cancelled = xbmc.Monitor().abortRequested
+    try:
+        rows = fetch_chart(api.get_response, path, kind, filters, cancelled)
+    except ChangedChart as exc:
+        # Adjacent pages can belong to different chart updates. Start over
+        # once with fresh page boundaries, never merge different snapshots.
+        xbmc.log('Bingie: refreshing public chart (%s)' % exc, xbmc.LOGINFO)
+        rows = fetch_chart(api.get_response, path, kind, filters, cancelled, limit=200)
     cache.set_cache(rows, key, cache_days=1/24)
     return rows
 
@@ -111,12 +133,13 @@ LIST_KEYS = {'rating': 'percentage', 'title': 'title', 'year': 'released'}
 
 def add_score(item, row, provider='Trakt'):
     score = row.get('rating')
-    if score:
-        props = item['infoproperties']
-        props['Bingie.Rating'] = score
-        props['Bingie.Votes'] = row.get('votes', 0)
-        precision = 1 if provider == 'TMDb' else 2
-        props['Bingie.Score'] = f'{provider} {score:.{precision}f}'
+    props = item['infoproperties']
+    # Override detail lookups even for unrated entries. Otherwise a different
+    # provider's score can appear among the unrated titles at the bottom.
+    props['Bingie.Rating'] = score or 0.0
+    props['Bingie.Votes'] = row.get('votes', 0)
+    precision = 1 if provider == 'TMDb' else 2
+    props['Bingie.Score'] = f'{provider} {score:.{precision}f}' if score else provider + ' unrated'
 
 
 def user_list_page(container, field, direction):
@@ -160,8 +183,17 @@ def trakt_page(container, info, media, field, direction):
     api = container.trakt_api
     kind = convert_type(media, 'trakt')
     params = container.params
-    if info in PUBLIC:
-        rows = chart(api, info, kind, params)
+    if info in PUBLIC or info == RECOMMENDATIONS:
+        if info == RECOMMENDATIONS:
+            import xbmc
+            # Use the helper's active account and the same exclusion as its
+            # own directory. Never store personal recommendations in grid-order.db.
+            filters = {k: params[k] for k in FILTERS if params.get(k)}
+            filters['ignore_collected'] = 'true'
+            rows = fetch_chart(api.get_response, f'recommendations/{kind}s', kind, filters,
+                               xbmc.Monitor().abortRequested, personal=True)
+        else:
+            rows = chart(api, info, kind, params)
         model = TRAKT_BASIC_LISTS[info]
         limit = int(params.get('limit') or api.item_limit)
     else:
@@ -193,7 +225,7 @@ def get_items(container):
     info, media = params.get('info'), params.get('tmdb_type')
     custom = (info == 'trakt_userlist' and re.fullmatch(r'[a-zA-Z0-9_-]+', params.get('list_slug') or '')
               and re.fullmatch(r'[a-zA-Z0-9_-]+', params.get('user_slug') or 'me'))
-    supported = media in TMDB_KEYS and (info in PUBLIC or info in SYNC or info == 'discover')
+    supported = media in TMDB_KEYS and (info in PUBLIC or info in SYNC or info in ('discover', RECOMMENDATIONS))
     if (not supported and not custom) or params.get('randomise') or params.get('random') or params.get('sort_key'):
         return container.get_items(**params)
     import xbmcplugin
@@ -222,7 +254,8 @@ def get_items(container):
     except (IncompleteList, KeyError, TypeError, ValueError, OSError) as exc:
         import xbmc
         import xbmcgui
-        xbmc.log('Bingie: could not order full list (' + type(exc).__name__ + ')', xbmc.LOGWARNING)
+        reason = str(exc) if isinstance(exc, IncompleteList) and str(exc) else type(exc).__name__
+        xbmc.log('Bingie: could not order full list (' + reason + ')', xbmc.LOGWARNING)
         if not xbmc.Monitor().abortRequested():
             xbmcgui.Dialog().notification('Bingie', 'Could not load the full list. Go back and try again.')
         return []

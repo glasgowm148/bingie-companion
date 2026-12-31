@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1] / 'integrations/tmdb_helper'
 ADDON = 'plugin.video.tmdb.bingie.helper'
-VERSION = '1.0.3.1'
+VERSION = '1.0.3.2'
 SOURCE = ('https://raw.githubusercontent.com/matke-84/repository.bingie/'
           '17b28087ea7113e9f02bd3709b0d7a92c39f8614/omega/'
           f'{ADDON}/{ADDON}-1.0.3.zip')
@@ -27,11 +27,23 @@ def patch_container(source):
     # Keep the default item builder, including the original program paths,
     # profile filters, library integration, context menu and watched status.
     source = replace_once(source, '                items = self.get_items(**self.params)', '''\
-                if not items_only and build_items and isinstance(self.handle, int) and self.handle >= 0:
+                directory = not items_only and build_items and isinstance(self.handle, int) and self.handle >= 0
+                if directory:
                     from tmdbbingiehelper.lib.items.grid_order import get_items
                     items = get_items(self)
                 else:
                     items = self.get_items(**self.params)''')
+    # A failed chart read can return no rows. End real Kodi requests even
+    # when the provider has not assigned a category or content type yet.
+    source = replace_once(source, '            if not items:\n                return', """\
+            if not items:
+                if directory:
+                    self.finish_container()
+                return""")
+    source = replace_once(source, 'setPluginCategory(self.handle, self.plugin_category)',
+                          "setPluginCategory(self.handle, self.plugin_category or '')")
+    source = replace_once(source, 'setContent(self.handle, self.container_content)',
+                          "setContent(self.handle, self.container_content or '')")
     return replace_once(source, '            li.infoproperties.update(self.property_params or {})', '''\
             li.infoproperties.update(self.property_params or {})
             if 'Bingie.Rating' in li.infoproperties:

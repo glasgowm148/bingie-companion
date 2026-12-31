@@ -54,6 +54,47 @@ class ChartTests(unittest.TestCase):
             grid.fetch_chart(request, 'movies/popular', 'movie', {}, lambda: True)
         request.assert_not_called()
 
+    def test_changed_chart_restarts_once_and_never_combines_snapshots(self):
+        xbmc, cache, api = Mock(), Mock(), Mock()
+        xbmc.Monitor.return_value.abortRequested.return_value = False
+        cache.get_cache.return_value = None
+        modules = {'xbmc': xbmc, 'tmdbbingiehelper.lib.files.bcache': SimpleNamespace(BasicCache=lambda **kw: cache)}
+        shifted = [batch(1, [record(1)], 3), batch(2, [record(2)], 3), batch(3, [record(2)], 3)]
+        fresh = [batch(i, [record(i + 10)], 3) for i in (1, 2, 3)]
+        with patch.dict(sys.modules, modules):
+            api.get_response.side_effect = shifted + fresh
+            rows = grid.chart(api, 'trakt_popular', 'movie', {'genres': 'action'})
+            self.assertEqual([r['ids']['trakt'] for r in rows], [11, 12, 13])
+            calls = [c.kwargs for c in api.get_response.call_args_list]
+            self.assertEqual([k['limit'] for k in calls], [250] * 3 + [200] * 3)
+            self.assertTrue(all(k['genres'] == 'action' for k in calls))
+            self.assertEqual(cache.set_cache.call_args.args[0], rows)
+            for replies in ([None], shifted * 2):
+                cache.set_cache.reset_mock()
+                api.get_response.reset_mock()
+                api.get_response.side_effect = replies
+                with self.assertRaises(grid.IncompleteList):
+                    grid.chart(api, 'trakt_popular', 'movie', {})
+                self.assertEqual(api.get_response.call_count, len(replies))
+                cache.set_cache.assert_not_called()
+
+    def test_only_recommendations_can_be_a_single_unpaginated_response(self):
+        fetch = Mock(return_value=SimpleNamespace(headers={}, json=lambda: [record(4)]))
+        args = (fetch, 'recommendations/movies', 'movie', {}, lambda: False)
+        self.assertEqual(grid.fetch_chart(*args, personal=True), [record(4)])
+        fetch.assert_called_once_with('recommendations/movies', page=1, limit=100, extended='full')
+        with self.assertRaises(KeyError):
+            grid.fetch_chart(*args)
+        fetch.return_value.headers = {'X-Pagination-Page': '1'}
+        with self.assertRaises(KeyError):
+            grid.fetch_chart(*args, personal=True)
+
+    def test_unrated_title_does_not_inherit_another_sources_score(self):
+        item = {'infoproperties': {}}
+        grid.add_score(item, {'rating': None})
+        self.assertEqual(item['infoproperties']['Bingie.Score'], 'Trakt unrated')
+        self.assertEqual(item['infoproperties']['Bingie.Rating'], 0.0)
+
     def test_ties_stay_stable_and_missing_scores_are_last(self):
         a, b, c, d = (record(i) for i in range(4))
         b['rating'] = c['rating']
@@ -95,7 +136,8 @@ class ChartTests(unittest.TestCase):
         c.get_items.assert_called_once_with(info='discover', tmdb_type='movie', sort_by='vote_average.desc',
                                             with_genres='16')
         self.assertEqual([i['infoproperties'].get('Bingie.Rating') for i in items[:-1]],
-                         [8.631, 8.6, 8.619, None])
+                         [8.631, 8.6, 8.619, 0.0])
+        self.assertEqual(items[3]['infoproperties']['Bingie.Score'], 'TMDb unrated')
         self.assertEqual(items[0]['infoproperties']['Bingie.Score'], 'TMDb 8.6')
         self.assertEqual(items[0]['infoproperties']['Bingie.Votes'], 701)
         self.assertEqual(items[-1], {'next_page': 2})
@@ -144,11 +186,13 @@ class TraktAdapterTests(unittest.TestCase):
             {'id': 22, 'title': 'A title', 'infoproperties': dict(
                 year=2026, premiered='2026-08-03', trakt_rating=8.2, trakt_votes=900, rating=1)}]
         with patch.dict(sys.modules, {'tmdbbingiehelper.lib.api.trakt.sync.itemlist': local}):
-            for info in ('trakt_watchlist', 'trakt_collection'):
+            for info in ('trakt_watchlist', 'trakt_collection', 'trakt_history'):
                 row, = grid.sync_rows(api, info, 'movie')
                 self.assertEqual(row['rating'], 8.2)
                 self.assertEqual(row['ids'], {'tmdb': 22})
                 self.assertIs(local.ItemListSyncDataFactory.call_args.args[1], api)
+                if info == 'trakt_history':
+                    self.assertEqual(local.ItemListSyncDataFactory.call_args.args[0], 'watched')
         api.get_response.assert_not_called()
 
     def test_unrecognised_user_list_paths_stay_with_the_provider(self):
