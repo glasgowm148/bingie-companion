@@ -1,0 +1,90 @@
+"""Build a small GPL modification of the same TMDb helper the repository ships."""
+import argparse
+import hashlib
+import io
+import tempfile
+import urllib.request
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+ROOT = Path(__file__).resolve().parents[1] / 'integrations/tmdb_helper'
+ADDON = 'plugin.video.tmdb.bingie.helper'
+VERSION = '1.0.3.1'
+SOURCE = ('https://raw.githubusercontent.com/matke-84/repository.bingie/'
+          '17b28087ea7113e9f02bd3709b0d7a92c39f8614/omega/'
+          f'{ADDON}/{ADDON}-1.0.3.zip')
+SHA256 = 'c3a6edc8c20d8e2324dfa60bfaf397d3ab8d2178bb1f5b2f36d64a4f3ac68288'
+ITEMS = f'{ADDON}/resources/tmdbbingiehelper/lib/items/'
+
+
+def replace_once(data, old, new):
+    if data.count(old) != 1:
+        raise ValueError('Unexpected upstream source')
+    return data.replace(old, new)
+
+
+def patch_container(source):
+    # Keep the default item builder, including the original program paths,
+    # profile filters, library integration, context menu and watched status.
+    source = replace_once(source, '                items = self.get_items(**self.params)', '''\
+                if self.handle >= 0 and not items_only and build_items:
+                    from tmdbbingiehelper.lib.items.grid_order import get_items
+                    items = get_items(self)
+                else:
+                    items = self.get_items(**self.params)''')
+    return replace_once(source, '            li.infoproperties.update(self.property_params or {})', '''\
+            li.infoproperties.update(self.property_params or {})
+            if 'Bingie.Rating' in li.infoproperties:
+                li.infolabels['rating'] = float(li.infoproperties['Bingie.Rating'])
+                li.infolabels['votes'] = int(li.infoproperties.get('Bingie.Votes') or 0)''')
+
+
+def files(data):
+    if hashlib.sha256(data).hexdigest() != SHA256:
+        raise ValueError('Expected the pinned Matke helper 1.0.3 ZIP')
+    with ZipFile(io.BytesIO(data)) as archive:
+        contents = {entry.filename: archive.read(entry) for entry in archive.infolist() if not entry.is_dir()}
+    addon = f'{ADDON}/addon.xml'
+    xml = replace_once(contents[addon].decode(), 'version="1.0.3"', f'version="{VERSION}"')
+    xml = replace_once(xml, 'provider-name="jurialmunkey,matke"', 'provider-name="jurialmunkey,matke,glasgowm148"')
+    xml = replace_once(xml, '  <website>', '  <source>https://github.com/glasgowm148/bingie-companion/tree/'
+                       f'tmdb-helper-v{VERSION}/integrations/tmdb_helper</source>\n  <website>')
+    contents[addon] = xml.encode()
+    target = ITEMS + 'container.py'
+    contents[target] = patch_container(contents[target].decode()).encode()
+    contents[ITEMS + 'grid_order.py'] = (ROOT / 'grid_order.py').read_bytes()
+    contents[ADDON + '/BINGIE-CHANGES.md'] = (ROOT / 'README.md').read_bytes()
+    return contents
+
+
+def build(data, output):
+    contents = files(data)
+    output.mkdir(parents=True, exist_ok=True)
+    package = output / f'{ADDON}-{VERSION}.zip'
+    with tempfile.TemporaryDirectory(dir=output) as tmp:
+        path = Path(tmp) / package.name
+        with ZipFile(path, 'w') as archive:
+            for name, body in sorted(contents.items()):
+                entry = ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+                entry.compress_type = ZIP_DEFLATED
+                entry.external_attr = 0o100644 << 16
+                archive.writestr(entry, body)
+        if package.exists() and package.read_bytes() != path.read_bytes():
+            raise ValueError('Version already built with different contents')
+        path.replace(package)
+    digest = hashlib.sha256(package.read_bytes()).hexdigest()
+    package.with_suffix('.zip.sha256').write_text(f'{digest}  {package.name}\n', encoding='ascii')
+    return package
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--upstream', type=Path, help='Existing unmodified 1.0.3 ZIP')
+    parser.add_argument('--output', type=Path, default=ROOT.parents[1] / 'dist')
+    args = parser.parse_args()
+    if args.upstream:
+        source = args.upstream.read_bytes()
+    else:
+        with urllib.request.urlopen(SOURCE, timeout=45) as response:
+            source = response.read()
+    print(build(source, args.output))
