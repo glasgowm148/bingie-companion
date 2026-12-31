@@ -1,7 +1,9 @@
 # Changes
 
-## 0.1.4 (unreleased)
+## 0.1.4 beta — 2026-12-31
 
+- The optional Android voice app 0.1.2 scrolls the setup form to keep Save and its confirmation visible at large text sizes. It reports storage errors, preserves password masking and supports the keyboard Done action.
+- Test the Android setup flow on a fresh emulator with a D-pad at two text sizes. Use a temporary signing key in CI and preserve the existing app signer for releases.
 - Continue Watching keeps playable items from partially malformed directories. Invalid artwork, counters and resume times no longer interrupt the row or override a healthy duplicate.
 - Reject the widget's own route and incomplete source addresses before asking Kodi for a listing.
 

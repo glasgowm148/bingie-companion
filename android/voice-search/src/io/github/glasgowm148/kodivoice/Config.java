@@ -21,7 +21,7 @@ final class Config {
         return new Config(prefs.getInt("port", DEFAULT_PORT), prefs.getString("token", ""));
     }
 
-    static void save(Context context, Integer port, String token) {
+    static boolean save(Context context, Integer port, String token) {
         SharedPreferences.Editor editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
         if (port != null) {
             editor.putInt("port", port);
@@ -29,7 +29,7 @@ final class Config {
         if (token != null) {
             editor.putString("token", token);
         }
-        editor.commit();
+        return editor.commit();
     }
 
     boolean ready() {

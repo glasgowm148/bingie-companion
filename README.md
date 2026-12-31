@@ -11,7 +11,7 @@ Spoken recognition still needs an on-device test.
 | Package | Use |
 | --- | --- |
 | `script.bingie.companion` 0.1.4 | On-screen voice action/setup, guide day picker, configurable PVR rows, native profile-screen fallback below Kodi 22, and optional Continue Watching widgets; Kodi 20+ |
-| `io.github.glasgowm148.kodivoice` 0.1.1 | Android voice app source with private on-TV configuration, Kodi Manager identity check and speech-provider feedback |
+| `io.github.glasgowm148.kodivoice` 0.1.2 | Android voice app source with private on-TV configuration, Kodi Manager identity check and speech-provider feedback |
 | `script.kodi.live.tv` 1.3.1 | Advanced two-profile coordinator extracted from existing code; Android Kodi 22 relaunch requires the reviewed setup described below |
 
 ## Install the Kodi companion
@@ -57,7 +57,7 @@ The app stores one token, so voice search works only in the Kodi profile whose K
 was entered; other profiles keep typed search. Entering another profile's token replaces the stored one.
 
 1. [Build the Android app](#build-and-validate) and install
-   `output/voice-search/kodivoice-0.1.1.apk` on the TV. It uses its own package ID, leaving
+   `output/voice-search/kodivoice-0.1.2.apk` on the TV. It uses its own package ID, leaving
    an existing custom voice app and your current system assistant in place.
 2. Open **Kodi voice search setup** on the TV. Enter Kodi Manager's port and token privately there,
    then save. The token stays in the app's private storage; it is not included in backups or logs.

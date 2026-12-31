@@ -7,8 +7,8 @@
      when that app has one, e.g. SmartTube). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.glasgowm148.kodivoice"
-    android:versionCode="2"
-    android:versionName="0.1.1">
+    android:versionCode="3"
+    android:versionName="0.1.2">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="30" />
 

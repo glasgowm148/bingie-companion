@@ -33,8 +33,14 @@ physical microphone behavior and delivery from recognized speech. Microphone acc
 in the permission-path test. The new app does not automatically take the assistant role or grant itself
 permissions. Kodi 21 and other Kodi 22 builds were not validated on this device.
 
-Automated validation remains separate: 47 Python tests, deterministic Kodi ZIPs, and an Android
-SDK compile/signature check. See the workflow results for each exact revision.
+## December 2026 automated checks
 
-Kodi companion 0.1.4, advanced coordinator 1.3.1 and Android voice app 0.1.1 have not yet been
-validated on the reference TV. Their changes are covered by fake-Kodi unit tests only (65 Python tests).
+- Installed Kodi companion 0.1.4 with the skin on clean Linux profiles in Kodi 21.3 and 22 RC2.
+- Installed Android app 0.1.2 in a landscape Android 11 emulator. Tested the first launch from
+  the voice action, a masked field, D-pad navigation, saving and reopening, the microphone
+  permission prompt and readable confirmation at standard and 155% text size.
+- Run **Actions → Validate companions → Run workflow** for the emulator checks. Push checks
+  build both Kodi packages, run the Python suite and compile and verify the Android APK.
+
+These checks used synthetic data. This release has not been tested on the reference Shield.
+The advanced coordinator remains covered by unit tests. No speech or live TV credentials were used.
