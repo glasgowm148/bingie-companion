@@ -2,6 +2,7 @@
 """Build the Kodi voice search helper APK (runs on the Mac; never contacts the TV).
 
     python android/voice-search/build.py [--sdk ~/Library/Android/sdk] [--out output/voice-search]
+        [--signing-dir ~/.local/share/bingie-companion/signing]
 
 Needs Android build-tools 34.0.0 (aapt2, d8, zipalign, apksigner), platforms;android-30
 (android.jar) and a JDK 11+ (javac --release 8). The signing key is created on first use in
@@ -34,9 +35,10 @@ def run(*cmd, **kw):
     subprocess.run([str(c) for c in cmd], check=True, **kw)
 
 
-def keystore(keytool):
-    KEY_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-    store, secret = KEY_DIR / (NAME + ".jks"), KEY_DIR / (NAME + ".pass")
+def keystore(keytool, key_dir=KEY_DIR):
+    key_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(key_dir, 0o700)
+    store, secret = key_dir / (NAME + ".jks"), key_dir / (NAME + ".pass")
     if not store.exists():
         if not secret.exists():
             # Created 0600 from the start: never readable by others, even briefly.
@@ -61,6 +63,8 @@ def main(argv=None):
     parser.add_argument("--sdk", type=Path, default=Path(os.environ.get("ANDROID_HOME", str(Path.home() / "Library/Android/sdk"))))
     parser.add_argument("--java-home", type=Path, default=Path(os.environ.get("JAVA_HOME", "")) if os.environ.get("JAVA_HOME") else None)
     parser.add_argument("--out", type=Path, default=HERE.parents[1] / "output" / "voice-search")
+    parser.add_argument("--signing-dir", type=Path, default=KEY_DIR,
+                        help="private keystore directory; use a temporary directory in CI")
     args = parser.parse_args(argv)
     tools = args.sdk / "build-tools" / BUILD_TOOLS
     android_jar = args.sdk / "platforms" / PLATFORM / "android.jar"
@@ -92,7 +96,7 @@ def main(argv=None):
             dex.compress_type = zipfile.ZIP_DEFLATED
             dst.writestr(dex, (tmp / "dex" / "classes.dex").read_bytes())
         run(tools / "zipalign", "-f", "-p", "4", tmp / "unsigned.apk", tmp / "aligned.apk")
-        store, secret = keystore(keytool)
+        store, secret = keystore(keytool, args.signing_dir)
         run(tools / "apksigner", "sign", "--ks", store, "--ks-pass", "file:%s" % secret, "--ks-key-alias", NAME,
             "--v1-signing-enabled", "false", "--v2-signing-enabled", "true", "--v3-signing-enabled", "true",
             "--out", apk, tmp / "aligned.apk", env=env)

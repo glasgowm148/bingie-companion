@@ -36,4 +36,5 @@ jobs:
             done
           fi
           "$sdk_manager" --sdk_root="$ANDROID_HOME" 'build-tools;34.0.0' 'platforms;android-30'
-      - run: python3 android/voice-search/build.py --sdk "$ANDROID_HOME" --java-home "$JAVA_HOME"
+      - run: python3 android/voice-search/build.py --sdk "$ANDROID_HOME" --java-home "$JAVA_HOME" \
+          --out "$RUNNER_TEMP/voice-search" --signing-dir "$RUNNER_TEMP/voice-signing"

@@ -42,6 +42,8 @@ class PackageTests(unittest.TestCase):
         self.assertNotIn('com.household', text)
         source = (ROOT / 'android/voice-search/build.py').read_text()
         self.assertIn('.local/share/bingie-companion/signing', source)
+        self.assertIn('--signing-dir', source)
+        self.assertIn('args.signing_dir', source)
 
 
 if __name__ == '__main__':
