@@ -109,13 +109,14 @@ def sync_rows(api, info, kind):
 LIST_KEYS = {'rating': 'percentage', 'title': 'title', 'year': 'released'}
 
 
-def add_score(item, row):
+def add_score(item, row, provider='Trakt'):
     score = row.get('rating')
     if score:
         props = item['infoproperties']
         props['Bingie.Rating'] = score
         props['Bingie.Votes'] = row.get('votes', 0)
-        props['Bingie.Score'] = f'Trakt {score:.2f}'
+        precision = 1 if provider == 'TMDb' else 2
+        props['Bingie.Score'] = f'{provider} {score:.{precision}f}'
 
 
 def user_list_page(container, field, direction):
@@ -205,7 +206,14 @@ def get_items(container):
         query = dict(params)
         query.pop('bingie_sort')
         query['sort_by'] = f'{TMDB_KEYS[media][field]}.{direction}'
-        return container.get_items(**query)
+        items = container.get_items(**query)
+        if field == 'rating':
+            # Keep the precise Discover score through later detail lookups.
+            # The server ranks on its own index and may return rounded votes.
+            for item in items or ():
+                if not item.get('next_page'):
+                    add_score(item, item['infolabels'], 'TMDb')
+        return items
 
     try:
         if custom:

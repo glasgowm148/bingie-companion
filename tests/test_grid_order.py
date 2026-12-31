@@ -84,6 +84,22 @@ class ChartTests(unittest.TestCase):
             c.get_items.assert_called_once_with(**dict(params, sort_by=key + '.desc'))
             self.assertEqual(c.params['sort_by'], 'popularity.desc')
 
+    def test_discover_preserves_the_original_score_and_server_ranking(self):
+        params = dict(info='discover', tmdb_type='movie', bingie_sort='rating.desc', with_genres='16')
+        c = Mock(params=params)
+        items = [{'infoproperties': {}, 'infolabels': {'rating': value, 'votes': 701}}
+                 for value in (8.631, 8.6, 8.619, 0)] + [{'next_page': 2}]
+        c.get_items.return_value = items
+        with patch.dict(sys.modules, xbmcplugin=Mock()):
+            self.assertIs(grid.get_items(c), items)
+        c.get_items.assert_called_once_with(info='discover', tmdb_type='movie', sort_by='vote_average.desc',
+                                            with_genres='16')
+        self.assertEqual([i['infoproperties'].get('Bingie.Rating') for i in items[:-1]],
+                         [8.631, 8.6, 8.619, None])
+        self.assertEqual(items[0]['infoproperties']['Bingie.Score'], 'TMDb 8.6')
+        self.assertEqual(items[0]['infoproperties']['Bingie.Votes'], 701)
+        self.assertEqual(items[-1], {'next_page': 2})
+
     def test_untrusted_base_packages_are_rejected(self):
         with self.assertRaises(ValueError):
             package.files(b'not the pinned helper')
