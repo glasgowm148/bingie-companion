@@ -2,6 +2,7 @@
 """Order the feed before Bingie Helper builds a page of playable ListItems."""
 import hashlib
 import json
+import re
 
 PUBLIC = {'trakt_popular': 'popular', 'trakt_trending': 'trending'}
 SYNC = {'trakt_watchlist': 'watchlist', 'trakt_collection': 'collection'}
@@ -21,7 +22,13 @@ def ordered(rows, field, direction):
     present, missing = [], []
     for row in rows:
         (present if row.get(field) else missing).append(row)
-    key = (lambda r: r['title'].casefold()) if field == 'title' else (lambda r: r[field])
+    def key(row):
+        if field == 'title':
+            return row['title'].casefold()
+        if field == 'year':
+            return row['year'], row.get('date') or ''
+        return row[field]
+
     return sorted(present, key=key, reverse=direction == 'desc') + missing
 
 
@@ -53,11 +60,12 @@ def fetch_chart(request, path, kind, filters, cancelled):
             ids = media['ids']
             rows.setdefault(ids['trakt'], {
                 'ids': ids, 'title': media['title'], 'year': media.get('year'),
+                'date': (media.get('released') or media.get('first_aired') or '')[:10],
                 'rating': media['rating'], 'votes': media.get('votes', 0)})
         if page == pages:
             break
         page += 1
-    if len(rows) != total:
+    if cancelled() or len(rows) != total:
         raise IncompleteList
     # The base helper cannot open entries without a TMDb ID either.
     return [r for r in rows.values() if r['ids'].get('tmdb')]
@@ -87,14 +95,59 @@ def sync_rows(api, info, kind):
     # Read all entries from the active profile's existing sync store. Request
     # the community score, never the user's personal rating.
     source = ItemListSyncDataFactory(SYNC[info], api, item_type=kind, sort_by='title',
-                                     item_keys=('year', 'trakt_rating', 'trakt_votes'))
+                                     item_keys=('year', 'premiered', 'trakt_rating', 'trakt_votes'))
     rows = []
     for item in source.items or ():
         props = item['infoproperties']
         rows.append({'ids': {'tmdb': item['id']}, 'title': item['title'],
-                     'year': props['year'], 'rating': props['trakt_rating'],
+                     'year': props['year'], 'date': props['premiered'],
+                     'rating': props['trakt_rating'],
                      'votes': props['trakt_votes']})
     return rows
+
+
+LIST_KEYS = {'rating': 'percentage', 'title': 'title', 'year': 'released'}
+
+
+def add_score(item, row):
+    score = row.get('rating')
+    if score:
+        props = item['infoproperties']
+        props['Bingie.Rating'] = score
+        props['Bingie.Votes'] = row.get('votes', 0)
+        props['Bingie.Score'] = f'Trakt {score:.2f}'
+
+
+def user_list_page(container, field, direction):
+    """Curated lists support server ordering, even when longer than the API limit."""
+    from tmdbbingiehelper.lib.api.trakt.items import TraktItems
+    from tmdbbingiehelper.lib.items.pages import get_next_page
+
+    params = container.params
+    slug, user = params['list_slug'], params.get('user_slug') or 'me'
+    path = f'lists/{slug}/items' if user == 'official' else f'users/{user}/lists/{slug}/items'
+    api = container.trakt_api
+    page = int(params.get('page') or 1)
+    key = LIST_KEYS[field]
+    response = api.get_response(path, page=page, limit=api.item_limit, extended='full',
+                                sort_by=key, sort_how=direction)
+    if not response:
+        raise IncompleteList
+    h = response.headers
+    if (h.get('X-Sort-By') != key or h.get('X-Sort-How') != direction
+            or int(h['X-Pagination-Page']) != page):
+        raise IncompleteList
+    records = response.json()
+    result = TraktItems(records, headers=h).configure_items(permitted_types=['movie', 'show', 'person', 'episode'])
+    container.tmdb_cache_only = False
+    container.set_mixed_content(result)
+    for kind, plural in (('movie', 'movies'), ('show', 'shows')):
+        meta = {str(r[kind]['ids']['trakt']): r[kind] for r in records if r.get('type') == kind}
+        for item in result.get(plural, []):
+            item['infoproperties']['Bingie.Total'] = f"{int(h['X-Pagination-Item-Count']):,}"
+            if field == 'rating':
+                add_score(item, meta[str(item['unique_ids']['trakt'])])
+    return result['items'] + get_next_page(result['headers'])
 
 
 def trakt_page(container, info, media, field, direction):
@@ -124,10 +177,8 @@ def trakt_page(container, info, media, field, direction):
         row = by_id[str(item['unique_ids']['tmdb'])]
         props = item['infoproperties']
         props['Bingie.Total'] = f'{len(rows):,}'
-        if field == 'rating' and row.get('rating'):
-            props['Bingie.Rating'] = row['rating']
-            props['Bingie.Score'] = f"Trakt {row['rating']:.2f}"
-            props['Bingie.Votes'] = row['votes']
+        if field == 'rating':
+            add_score(item, row)
     container.tmdb_cache_only = False
     container.kodi_db = container.get_kodi_database(media)
     container.library = convert_type(media, 'library')
@@ -139,14 +190,15 @@ def trakt_page(container, info, media, field, direction):
 def get_items(container):
     params = container.params
     info, media = params.get('info'), params.get('tmdb_type')
-    if (media not in TMDB_KEYS or (info not in PUBLIC and info not in SYNC and info != 'discover')
-            or params.get('randomise') or params.get('random') or params.get('sort_key')):
+    custom = (info == 'trakt_userlist' and re.fullmatch(r'[a-zA-Z0-9_-]+', params.get('list_slug') or '')
+              and re.fullmatch(r'[a-zA-Z0-9_-]+', params.get('user_slug') or 'me'))
+    supported = media in TMDB_KEYS and (info in PUBLIC or info in SYNC or info == 'discover')
+    if (not supported and not custom) or params.get('randomise') or params.get('random') or params.get('sort_key'):
         return container.get_items(**params)
-
     import xbmcplugin
     xbmcplugin.setProperty(container.handle, 'Bingie.Sort', 'all')
     field, _, direction = params.get('bingie_sort', '').partition('.')
-    if field not in TMDB_KEYS[media] or direction not in ('asc', 'desc'):
+    if field not in LIST_KEYS or direction not in ('asc', 'desc'):
         return container.get_items(**params)
     if info == 'discover':
         # Retain language, region, genre, certification and every other filter.
@@ -156,6 +208,8 @@ def get_items(container):
         return container.get_items(**query)
 
     try:
+        if custom:
+            return user_list_page(container, field, direction)
         return trakt_page(container, info, media, field, direction)
     except (IncompleteList, KeyError, TypeError, ValueError, OSError) as exc:
         import xbmc

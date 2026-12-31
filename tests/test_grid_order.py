@@ -10,7 +10,7 @@ from scripts import build_tmdb_helper as package
 
 def record(n):
     return {'ids': {'trakt': n, 'tmdb': n + 50}, 'title': f'Movie {n}',
-            'rating': n / 10, 'year': 2000 + n, 'votes': 30}
+            'rating': n / 10, 'year': 2000 + n, 'date': '', 'votes': 30}
 
 
 def batch(page, items, total=42):
@@ -60,6 +60,11 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(grid.ordered([d, b, c, a], 'rating', 'asc'), [b, c, d, a])
         self.assertEqual(grid.ordered([a, b, c, d], 'rating', 'desc'), [d, b, c, a])
 
+    def test_same_year_orders_by_release_date(self):
+        rows = [dict(record(3), date=d) for d in ('2003-05-08', '2003-12-20', '2003-01-19')]
+        self.assertEqual(grid.ordered(rows, 'year', 'desc'), [rows[1], rows[0], rows[2]])
+        self.assertEqual(grid.ordered(rows, 'year', 'asc'), [rows[2], rows[0], rows[1]])
+
     def test_original_requests_and_unsupported_routes_use_stock_code(self):
         for info in ('discover', 'trakt_popular', 'trakt_collection', 'trakt_trending', 'trakt_watchlist',
                      'trakt_inprogress', 'episodes', 'search'):
@@ -84,3 +89,53 @@ class ChartTests(unittest.TestCase):
             package.files(b'not the pinned helper')
         with self.assertRaises(ValueError):
             package.patch_container('unexpected source')
+
+
+class TraktAdapterTests(unittest.TestCase):
+    def test_user_list_uses_native_sort_and_validates_provider_confirmation(self):
+        from types import ModuleType
+        sysmods = {'tmdbbingiehelper.lib.api.trakt.items': ModuleType('items'),
+                   'tmdbbingiehelper.lib.items.pages': ModuleType('pages')}
+        params = {'info': 'trakt_userlist', 'user_slug': 'viewer', 'list_slug': 'weekend',
+                  'page': '2', 'bingie_sort': 'rating.desc'}
+        c = Mock(params=params)
+        api = c.trakt_api
+        api.item_limit = 20
+        headers = {'X-Sort-By': 'percentage', 'X-Sort-How': 'desc',
+                   'X-Pagination-Page': '2', 'X-Pagination-Item-Count': '385'}
+        api.get_response.return_value = SimpleNamespace(
+            headers=headers, json=lambda: [{'type': 'movie', 'movie': record(81)}])
+        item = {'infoproperties': {}, 'unique_ids': {'trakt': 81}}
+        mapper = Mock()
+        mapper.return_value.configure_items.return_value = {
+            'items': [item], 'movies': [item], 'headers': headers}
+        sysmods['tmdbbingiehelper.lib.api.trakt.items'].TraktItems = mapper
+        sysmods['tmdbbingiehelper.lib.items.pages'].get_next_page = lambda h: [{'next_page': 3}]
+        with patch.dict(sys.modules, sysmods, xbmcplugin=Mock()):
+            self.assertEqual(grid.get_items(c), [item, {'next_page': 3}])
+            api.get_response.assert_called_once_with('users/viewer/lists/weekend/items', page=2, limit=20,
+                                                     extended='full', sort_by='percentage', sort_how='desc')
+            self.assertEqual(item['infoproperties']['Bingie.Rating'], 8.1)
+            self.assertEqual(item['infoproperties']['Bingie.Total'], '385')
+            headers['X-Sort-By'] = 'rank'
+            with self.assertRaises(grid.IncompleteList):
+                grid.user_list_page(c, 'rating', 'desc')
+
+    def test_personal_lists_only_use_the_current_profile(self):
+        api = Mock()
+        local = Mock()
+        local.ItemListSyncDataFactory.return_value.items = [
+            {'id': 22, 'title': 'A title', 'infoproperties': dict(
+                year=2026, premiered='2026-08-03', trakt_rating=8.2, trakt_votes=900, rating=1)}]
+        with patch.dict(sys.modules, {'tmdbbingiehelper.lib.api.trakt.sync.itemlist': local}):
+            for info in ('trakt_watchlist', 'trakt_collection'):
+                row, = grid.sync_rows(api, info, 'movie')
+                self.assertEqual(row['rating'], 8.2)
+                self.assertEqual(row['ids'], {'tmdb': 22})
+                self.assertIs(local.ItemListSyncDataFactory.call_args.args[1], api)
+        api.get_response.assert_not_called()
+
+    def test_unrecognised_user_list_paths_stay_with_the_provider(self):
+        c = Mock(params={'info': 'trakt_userlist', 'list_slug': 'not/a/slug', 'bingie_sort': 'title.asc'})
+        self.assertIs(grid.get_items(c), c.get_items.return_value)
+        c.trakt_api.get_response.assert_not_called()

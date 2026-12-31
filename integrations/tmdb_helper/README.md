@@ -12,9 +12,11 @@ In Bingie Poster, press **Up** from the first row and choose **Highest rated**
 to rank the full list. **Original order** restores the provider ranking.
 
 - For Trakt Popular and Trending, the helper reads the complete chart when
-  you first choose a sort. It keeps IDs, titles, years, ratings and vote
+  you first choose a sort. It keeps IDs, titles, release dates, years, ratings and vote
   counts for an hour, then loads artwork and details for the current page.
   It checks that all batches arrived before storing a ranking.
+- Curated Trakt lists, including the IMDb rows, use Trakt’s server-side
+  sort. The helper verifies which order the server applied.
 - Trakt watchlists and collections use the current profile's synced entries.
   Rating uses the Trakt community score.
 - TMDb Discover keeps the original filters and requests the new order from

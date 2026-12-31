@@ -27,7 +27,7 @@ def patch_container(source):
     # Keep the default item builder, including the original program paths,
     # profile filters, library integration, context menu and watched status.
     source = replace_once(source, '                items = self.get_items(**self.params)', '''\
-                if self.handle >= 0 and not items_only and build_items:
+                if not items_only and build_items and isinstance(self.handle, int) and self.handle >= 0:
                     from tmdbbingiehelper.lib.items.grid_order import get_items
                     items = get_items(self)
                 else:
