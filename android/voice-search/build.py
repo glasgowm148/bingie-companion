@@ -37,15 +37,17 @@ def run(*cmd, **kw):
 
 def keystore(keytool, key_dir=KEY_DIR):
     key_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(key_dir, 0o700)
+    if key_dir.is_symlink() or (os.name == "posix" and key_dir.stat().st_mode & 0o077):
+        sys.exit("Use a private signing directory (owner access only) for --signing-dir")
     store, secret = key_dir / (NAME + ".jks"), key_dir / (NAME + ".pass")
+    if store.is_symlink() or secret.is_symlink():
+        sys.exit("Signing files must be regular files")
+    if store.exists() != secret.exists():
+        sys.exit("Incomplete signing key pair. Restore both signing files before rebuilding.")
     if not store.exists():
-        if not secret.exists():
-            # Created 0600 from the start: never readable by others, even briefly.
-            fd = os.open(secret, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, "w") as out:
-                out.write(secrets.token_urlsafe(24))
-        os.chmod(secret, 0o600)
+        fd = os.open(secret, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as out:
+            out.write(secrets.token_urlsafe(24))
         run(keytool, "-genkeypair", "-keystore", store, "-storepass:file", secret, "-keypass:file", secret,
             "-alias", NAME, "-keyalg", "RSA", "-keysize", "3072", "-validity", "10000",
             "-dname", "CN=Kodi voice search, O=Bingie Companion")

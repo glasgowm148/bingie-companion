@@ -1,5 +1,6 @@
 import importlib.util
-import re
+import os
+import xml.etree.ElementTree as ET
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,17 +10,37 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('companion_build', ROOT / 'scripts/build.py')
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
+spec = importlib.util.spec_from_file_location('voice_build', ROOT / 'android/voice-search/build.py')
+voice = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(voice)
 
 
 class PackageTests(unittest.TestCase):
     def test_install_docs_match_the_checked_out_package_versions(self):
         readme = (ROOT / 'README.md').read_text()
-        companion = (ROOT / 'addons/script.bingie.companion/addon.xml').read_text()
-        version = re.search(r'<addon id="script\.bingie\.companion"[^>]+version="([^"]+)', companion).group(1)
-        self.assertIn(f'`script.bingie.companion` {version}', readme)
-        self.assertIn(f'dist/script.bingie.companion-{version}.zip', readme)
-        self.assertNotRegex(readme, r'script\.bingie\.companion-0\.1\.2\.zip')
-        self.assertNotIn('releases/download/v0.1.1/', readme)
+        for path in (ROOT / 'addons').glob('*/addon.xml'):
+            addon = ET.parse(path).getroot()
+            self.assertIn(f"`{addon.get('id')}` {addon.get('version')}", readme)
+            if addon.get('id') == 'script.bingie.companion':
+                self.assertIn(f"dist/{addon.get('id')}-{addon.get('version')}.zip", readme)
+        self.assertIn(f'output/voice-search/kodivoice-{voice.version_name()}.apk', readme)
+
+    def test_signing_does_not_replace_a_missing_private_key(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            (path / 'kodivoice.pass').write_text('synthetic')
+            with self.assertRaisesRegex(SystemExit, 'Incomplete signing'):
+                voice.keystore('unused', path)
+            self.assertFalse((path / 'kodivoice.jks').exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX permissions')
+    def test_declines_shared_signing_dir_without_changing_permissions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            path.chmod(0o755)
+            with self.assertRaisesRegex(SystemExit, 'private signing directory'):
+                voice.keystore('unused', path)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o755)
 
     def test_packages_are_reproducible_and_exclude_user_state(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -42,8 +63,6 @@ class PackageTests(unittest.TestCase):
         self.assertNotIn('com.household', text)
         source = (ROOT / 'android/voice-search/build.py').read_text()
         self.assertIn('.local/share/bingie-companion/signing', source)
-        self.assertIn('--signing-dir', source)
-        self.assertIn('args.signing_dir', source)
 
 
 if __name__ == '__main__':
