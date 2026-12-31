@@ -23,7 +23,14 @@ class PackageTests(unittest.TestCase):
             self.assertIn(f"`{addon.get('id')}` {addon.get('version')}", readme)
             if addon.get('id') == 'script.bingie.companion':
                 self.assertIn(f"dist/{addon.get('id')}-{addon.get('version')}.zip", readme)
-        self.assertIn(f'output/voice-search/kodivoice-{voice.version_name()}.apk', readme)
+        apk = f'kodivoice-{voice.version_name()}.apk'
+        self.assertIn(f'output/voice-search/{apk}', readme)
+        version = ET.parse(ROOT / 'addons/script.bingie.companion/addon.xml').getroot().get('version')
+        base = f'https://github.com/glasgowm148/bingie-companion/releases/download/v{version}/'
+        self.assertIn(base + apk, readme)
+        for path in (ROOT / 'addons').glob('*/addon.xml'):
+            addon = ET.parse(path).getroot()
+            self.assertIn(base + f"{addon.get('id')}-{addon.get('version')}.zip", readme)
 
     def test_signing_does_not_replace_a_missing_private_key(self):
         with tempfile.TemporaryDirectory() as folder:
