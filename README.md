@@ -1,23 +1,23 @@
 # Bingie Companion
 
-Source candidate: **0.1.4**. The installation links below refer to the existing 0.1.2 release; local builds use the version in `addon.xml`.
+Source candidate: **0.1.4**. There is currently no public tagged release for this source checkout. Build the ZIPs locally, or use a release asset only after a maintainer publishes a tagged release.
 
 Optional, reusable companions for [Bingie Experience](https://github.com/glasgowm148/skin.bingie).
 The skin owns its controls; these packages provide Android voice input, guide navigation and
 profile-local widgets. No accounts, channel lists, personal profiles or content providers are bundled.
 
-**0.1.2 beta candidate.** The Kodi companion is separate from the Android app and advanced
+**0.1.4 beta candidate.** The Kodi companion is separate from the Android app and advanced
 coordinator; their versions are listed below. Manual speech-recognition acceptance is still required.
 
 | Package | Use |
 | --- | --- |
-| `script.bingie.companion` 0.1.2 | On-screen voice action/setup, guide day picker, configurable PVR rows, native profile-screen fallback below Kodi 22, and optional Continue Watching widgets; Kodi 20+ |
-| `io.github.glasgowm148.kodivoice` 0.1.1 | Android voice app with private on-TV configuration, Kodi Manager identity check and speech-provider feedback |
+| `script.bingie.companion` 0.1.4 | On-screen voice action/setup, guide day picker, configurable PVR rows, native profile-screen fallback below Kodi 22, and optional Continue Watching widgets; Kodi 20+ |
+| `io.github.glasgowm148.kodivoice` 0.1.1 source / 0.1.0 checked-in APK | Android voice app with private on-TV configuration, Kodi Manager identity check and speech-provider feedback |
 | `script.kodi.live.tv` 1.3.1 | Advanced two-profile coordinator extracted from existing code; Android Kodi 22 relaunch requires the reviewed setup described below |
 
 ## Install the Kodi companion
 
-1. Install the `script.bingie.companion-0.1.2.zip` release asset (Kodi 20 or later) through Kodi's **Install from zip file**.
+1. Build the companion ZIP with `python scripts/build.py`, then install `dist/script.bingie.companion-0.1.4.zip` (Kodi 20 or later) through Kodi's **Install from zip file**. A public download link will be added when the first tagged release is published.
 2. Install Bingie Experience 2.0.2.16 or later. Existing navigation-helper installations retain priority.
 3. Enable only the features you want in **Configure Skin → Experience options** or **Search**.
    Without the companion, normal typed search, Kodi's guide and the skin's standard controls remain.
@@ -44,7 +44,7 @@ are refused. A speech provider may need an internet connection. Other platforms 
 The app stores one token, so voice search works only in the Kodi profile whose Kodi Manager token
 was entered; other profiles keep typed search. Entering another profile's token replaces the stored one.
 
-1. Install `kodivoice-0.1.1.apk` on the TV. The public app has its own package ID; it does not replace
+1. Build the APK with the Android command shown below, then install the resulting `output/voice-search/kodivoice-0.1.0.apk` on the TV. The public app has its own package ID; it does not replace
    an existing custom voice app or change the system assistant.
 2. Open **Kodi voice search setup** on the TV. Enter Kodi Manager's port and token privately there,
    then save. The token stays in the app's private storage; it is not included in backups or logs.

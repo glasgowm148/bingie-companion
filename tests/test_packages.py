@@ -1,4 +1,5 @@
 import importlib.util
+import re
 from pathlib import Path
 import tempfile
 import unittest
@@ -11,6 +12,15 @@ spec.loader.exec_module(builder)
 
 
 class PackageTests(unittest.TestCase):
+    def test_install_docs_match_the_checked_out_package_versions(self):
+        readme = (ROOT / 'README.md').read_text()
+        companion = (ROOT / 'addons/script.bingie.companion/addon.xml').read_text()
+        version = re.search(r'<addon id="script\.bingie\.companion"[^>]+version="([^"]+)', companion).group(1)
+        self.assertIn(f'`script.bingie.companion` {version}', readme)
+        self.assertIn(f'dist/script.bingie.companion-{version}.zip', readme)
+        self.assertNotRegex(readme, r'script\.bingie\.companion-0\.1\.2\.zip')
+        self.assertNotIn('releases/download/v0.1.1/', readme)
+
     def test_packages_are_reproducible_and_exclude_user_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             for folder in (ROOT / 'addons').iterdir():
