@@ -37,21 +37,34 @@ def run(*cmd, **kw):
 
 def keystore(keytool, key_dir=KEY_DIR):
     key_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if key_dir.is_symlink() or (os.name == "posix" and key_dir.stat().st_mode & 0o077):
-        sys.exit("Use a private signing directory (owner access only) for --signing-dir")
     store, secret = key_dir / (NAME + ".jks"), key_dir / (NAME + ".pass")
-    if store.is_symlink() or secret.is_symlink():
-        sys.exit("Signing files must be regular files")
+    if key_dir.is_symlink() or any(f.is_symlink() or (f.exists() and not f.is_file())
+                                   for f in (store, secret)):
+        sys.exit("Signing directory and files must not be links or special files")
     if store.exists() != secret.exists():
         sys.exit("Incomplete signing key pair. Restore both signing files before rebuilding.")
+    if os.name == "posix":
+        # Earlier builds used 0755 directories with 0600 files. Existing keys
+        # remain safe to read unless someone else can replace or read them.
+        mask = 0o022 if store.exists() else 0o077
+        if key_dir.stat().st_uid != os.getuid() or key_dir.stat().st_mode & mask:
+            sys.exit("Use a private signing directory (owner access only) for --signing-dir")
+        if any(f.exists() and (f.stat().st_uid != os.getuid() or f.stat().st_mode & 0o077)
+               for f in (store, secret)):
+            sys.exit("Signing files must be private to the current user")
     if not store.exists():
-        fd = os.open(secret, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w") as out:
-            out.write(secrets.token_urlsafe(24))
-        run(keytool, "-genkeypair", "-keystore", store, "-storepass:file", secret, "-keypass:file", secret,
-            "-alias", NAME, "-keyalg", "RSA", "-keysize", "3072", "-validity", "10000",
-            "-dname", "CN=Kodi voice search, O=Bingie Companion")
-        os.chmod(store, 0o600)
+        with tempfile.TemporaryDirectory(dir=key_dir) as temp:
+            pending_key, pending_secret = Path(temp) / store.name, Path(temp) / secret.name
+            fd = os.open(pending_secret, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w") as out:
+                out.write(secrets.token_urlsafe(24))
+            run(keytool, "-genkeypair", "-keystore", pending_key, "-storepass:file", pending_secret,
+                "-keypass:file", pending_secret, "-alias", NAME, "-keyalg", "RSA", "-keysize", "3072",
+                "-validity", "10000", "-dname", "CN=Kodi voice search, O=Bingie Companion")
+            os.chmod(pending_key, 0o600)
+            # Never replace signing material created by a concurrent build.
+            os.link(pending_secret, secret)
+            os.link(pending_key, store)
     return store, secret
 
 

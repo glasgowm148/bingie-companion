@@ -42,6 +42,28 @@ class PackageTests(unittest.TestCase):
                 voice.keystore('unused', path)
             self.assertEqual(path.stat().st_mode & 0o777, 0o755)
 
+    @unittest.skipUnless(os.name == 'posix', 'POSIX permissions')
+    def test_existing_owner_only_key_pair_in_legacy_directory_still_works(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            pair = (path / 'kodivoice.jks', path / 'kodivoice.pass')
+            for f in pair:
+                f.write_text('synthetic')
+                f.chmod(0o600)
+            path.chmod(0o755)
+            self.assertEqual(voice.keystore('unused', path), pair)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o755)
+            pair[1].chmod(0o644)
+            with self.assertRaisesRegex(SystemExit, 'must be private'):
+                voice.keystore('unused', path)
+
+    def test_failed_key_generation_leaves_no_partial_pair(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            with self.assertRaises(FileNotFoundError):
+                voice.keystore(path / 'missing-keytool', path)
+            self.assertEqual(list(path.iterdir()), [])
+
     def test_packages_are_reproducible_and_exclude_user_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             for folder in (ROOT / 'addons').iterdir():
