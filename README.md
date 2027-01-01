@@ -70,7 +70,8 @@ was entered; other profiles keep typed search. Entering another profile's token 
    Note the port (normally 8765). If you don’t know the masked **Auth token**, set a private random
    value and keep a copy. Changing it signs out existing clients. Select **OK**.
    Choose **Set up the Android voice app** in Companion setup. Enter the same port and token
-   privately on the TV and select **Save on this TV**.
+   privately on the TV. If the keyboard stays open, press **Back** once to dismiss it. Press
+   **Down** and select **Save on this TV**.
 3. In **Bingie Companion → Configure**, turn on **Enable Android voice helper**.
    Back in **Companion setup** (or **Skin settings → Home screen layout → Search**), enable
    **Show voice search button (Bingie Companion)**. Open Bingie's search keyboard.
