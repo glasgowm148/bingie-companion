@@ -36,6 +36,10 @@ def patch_container(source):
     source = replace_once(source, '        addDirectoryItems(self.handle, [(li.get_url(), li.get_listitem(), li.is_folder) for li in items if li])',
                           '        from tmdbbingiehelper.lib.items.tv_info import directory_items\n'
                           '        addDirectoryItems(self.handle, directory_items(self, items))')
+    source = replace_once(source, '        endOfDirectory(self.handle, updateListing=self.update_listing)',
+                          '        from tmdbbingiehelper.lib.items.tv_info import cache_to_disc\n'
+                          '        endOfDirectory(self.handle, updateListing=self.update_listing, '
+                          'cacheToDisc=cache_to_disc(self))')
     # A failed chart read can return no rows. End real Kodi requests even
     # when the provider has not assigned a category or content type yet.
     source = replace_once(source, '            if not items:\n                return', """\

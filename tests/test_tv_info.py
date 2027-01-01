@@ -45,6 +45,25 @@ class ShowInfoTests(unittest.TestCase):
                 self.kodi.executebuiltin.assert_called_once_with('Action(Info)')
                 self.kodi.executebuiltin.reset_mock()
 
+    def test_changing_the_preference_rebuilds_the_same_slow_video_directory(self):
+        self.container.container_content = 'tvshows'
+        for enabled in (False, True):
+            conditions = {'Window.IsActive(Videos)'}
+            if enabled:
+                conditions.add('Skin.HasSetting(Bingie_TVShowInfo)')
+            self.kodi.getCondVisibility.side_effect = conditions.__contains__
+            self.assertFalse(tv_info.cache_to_disc(self.container))
+            self.assertEqual(tv_info.directory_items(self.container, [show()])[0][2], not enabled)
+
+    def test_other_directory_caches_stay_available(self):
+        for content, skin, native in (('movies', 'skin.bingie', True), ('seasons', 'skin.bingie', True),
+                                      ('tvshows', 'skin.estuary', True), ('tvshows', 'skin.bingie', False)):
+            with self.subTest(content=content, skin=skin, native=native):
+                self.container.container_content = content
+                self.kodi.getSkinDir.return_value = skin
+                self.kodi.getCondVisibility.return_value = native
+                self.assertTrue(tv_info.cache_to_disc(self.container))
+
     def test_sorted_grid_marks_the_same_titles_but_keeps_them_as_folders(self):
         self.kodi.getCondVisibility.side_effect = lambda condition: condition in {
             'Window.IsActive(1172)', 'Skin.HasSetting(Bingie_TVShowInfo)'}

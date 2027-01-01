@@ -16,6 +16,13 @@ def _show_id(item):
             return tmdb_id
 
 
+def cache_to_disc(container):
+    # Kodi reuses slow listings without running the plugin. A cached series
+    # would keep its old folder action after the user changes the switch.
+    return not (container.container_content == 'tvshows' and xbmc.getSkinDir() == 'skin.bingie'
+                and xbmc.getCondVisibility('Window.IsActive(Videos)'))
+
+
 def directory_items(container, items):
     # Kodi ignores skin onclick actions in its Videos window. A non-playable,
     # non-folder plugin entry is dispatched to the helper with handle -1.
