@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1] / 'integrations/tmdb_helper'
 ADDON = 'plugin.video.tmdb.bingie.helper'
-VERSION = '1.0.3.2'
+VERSION = '1.0.3.3'
 SOURCE = ('https://raw.githubusercontent.com/matke-84/repository.bingie/'
           '17b28087ea7113e9f02bd3709b0d7a92c39f8614/omega/'
           f'{ADDON}/{ADDON}-1.0.3.zip')
@@ -33,6 +33,9 @@ def patch_container(source):
                     items = get_items(self)
                 else:
                     items = self.get_items(**self.params)''')
+    source = replace_once(source, '        addDirectoryItems(self.handle, [(li.get_url(), li.get_listitem(), li.is_folder) for li in items if li])',
+                          '        from tmdbbingiehelper.lib.items.tv_info import directory_items\n'
+                          '        addDirectoryItems(self.handle, directory_items(self, items))')
     # A failed chart read can return no rows. End real Kodi requests even
     # when the provider has not assigned a category or content type yet.
     source = replace_once(source, '            if not items:\n                return', """\
@@ -51,6 +54,14 @@ def patch_container(source):
                 li.infolabels['votes'] = int(li.infoproperties.get('Bingie.Votes') or 0)''')
 
 
+def patch_up_next(source):
+    return replace_once(source, '            items = list(items) if items else []', """\
+            if kwargs.get('bingie_preview') == '1' and items:
+                from itertools import islice
+                items = islice(items, 1)
+            items = list(items) if items else []""")
+
+
 def files(data):
     if hashlib.sha256(data).hexdigest() != SHA256:
         raise ValueError('Expected the pinned Matke helper 1.0.3 ZIP')
@@ -64,7 +75,18 @@ def files(data):
     contents[addon] = xml.encode()
     target = ITEMS + 'container.py'
     contents[target] = patch_container(contents[target].decode()).encode()
-    contents[ITEMS + 'grid_order.py'] = (ROOT / 'grid_order.py').read_bytes()
+    # Kodi applies a skin's <content limit="1"> after the helper has
+    # built every episode. Bound only the info dialog's fallback generator.
+    trakt = f'{ADDON}/resources/tmdbbingiehelper/lib/api/trakt/lists.py'
+    contents[trakt] = patch_up_next(contents[trakt].decode()).encode()
+    router = ITEMS + 'router.py'
+    contents[router] = replace_once(contents[router].decode(), '    def run(self):', """    def run(self):
+        if self.handle == -1:
+            from tmdbbingiehelper.lib.items.tv_info import open_info
+            if open_info(self.params):
+                return""").encode()
+    for name in ('grid_order.py', 'tv_info.py'):
+        contents[ITEMS + name] = (ROOT / name).read_bytes()
     contents[ADDON + '/BINGIE-CHANGES.md'] = (ROOT / 'README.md').read_bytes()
     return contents
 

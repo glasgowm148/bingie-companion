@@ -1,0 +1,119 @@
+"""One-click information must never change the destination for browsing episodes."""
+import sys
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from scripts.build_tmdb_helper import patch_up_next
+
+with patch.dict(sys.modules, xbmc=Mock()):
+    from integrations.tmdb_helper import tv_info
+
+
+def show(route='seasons', **changes):
+    params = dict(info=route, tmdb_type='tv', tmdb_id=42)
+    base = 'plugin://plugin.video.tmdb.bingie.helper/'
+    values = dict(params=params, path=base, is_folder=True, next_page=None,
+                  infolabels={'mediatype': 'tvshow'}, infoproperties={},
+                  get_url=Mock(return_value=f'{base}?info={route}&tmdb_type=tv&tmdb_id=42'),
+                  get_listitem=Mock(return_value=Mock()))
+    values.update(changes)
+    return SimpleNamespace(**values)
+
+
+class ShowInfoTests(unittest.TestCase):
+    def setUp(self):
+        self.container = SimpleNamespace(is_widget=False)
+        self.kodi = Mock()
+        self.kodi.getSkinDir.return_value = 'skin.bingie'
+        self.kodi.getCondVisibility.return_value = True
+        self.kodi.getInfoLabel.return_value = '42'
+        stub = patch.object(tv_info, 'xbmc', self.kodi)
+        stub.start()
+        self.addCleanup(stub.stop)
+
+    def test_select_and_browse_use_the_same_unchanged_url(self):
+        for route in ('seasons', 'flatseasons'):
+            with self.subTest(route=route):
+                item = show(route)
+                rows = tv_info.directory_items(self.container, [None, item])
+                self.assertEqual(rows, [(item.get_url.return_value, item.get_listitem.return_value, False)])
+                self.assertTrue(item.is_folder)
+                self.assertEqual(item.params, dict(info=route, tmdb_type='tv', tmdb_id=42))
+                item.get_listitem.return_value.setProperty.assert_called_once_with('Bingie.TVInfo', '42')
+                self.assertTrue(tv_info.open_info(item.params))
+                self.kodi.executebuiltin.assert_called_once_with('Action(Info)')
+                self.kodi.executebuiltin.reset_mock()
+
+    def test_sorted_grid_marks_the_same_titles_but_keeps_them_as_folders(self):
+        self.kodi.getCondVisibility.side_effect = lambda condition: condition in {
+            'Window.IsActive(1172)', 'Skin.HasSetting(Bingie_TVShowInfo)'}
+        item = show()
+        self.assertTrue(tv_info.directory_items(self.container, [item])[0][2])
+        item.get_listitem.return_value.setProperty.assert_called_once_with('Bingie.TVInfo', '42')
+
+    def test_home_does_not_intercept_even_a_widget_without_a_widget_parameter(self):
+        self.kodi.getCondVisibility.side_effect = lambda condition: condition == 'Skin.HasSetting(Bingie_TVShowInfo)'
+        item = show()
+        self.assertTrue(tv_info.directory_items(self.container, [item])[0][2])
+        item.get_listitem.return_value.setProperty.assert_not_called()
+
+    def test_mixed_directories_leave_every_other_action_untouched(self):
+        items = [show(next_page=2), show('episodes', infolabels={'mediatype': 'season'}),
+                 show(infolabels={'mediatype': 'movie'}), show(infolabels={'mediatype': 'episode'}),
+                 show('play', is_folder=False), show('related', is_folder=False), show('trakt_upnext'),
+                 show(infoproperties={'isPlayable': 'true'}), show(path='videodb://tvshows/'),
+                 show(params={'info': 'seasons', 'tmdb_type': 'tv'}), show(is_folder=False)]
+        rows = tv_info.directory_items(self.container, items)
+        self.assertEqual(rows, [(i.get_url.return_value, i.get_listitem.return_value, i.is_folder) for i in items])
+        for item in items:
+            item.get_listitem.return_value.setProperty.assert_not_called()
+
+    def test_widgets_other_skins_and_switch_off_preserve_folders(self):
+        for widget, skin, enabled in ((True, 'skin.bingie', True), (False, 'skin.estuary', True),
+                                      (False, 'skin.bingie', False)):
+            self.container.is_widget = widget
+            self.kodi.getSkinDir.return_value = skin
+            self.kodi.getCondVisibility.return_value = enabled
+            item = show()
+            self.assertTrue(tv_info.directory_items(self.container, [item])[0][2])
+            item.get_listitem.return_value.setProperty.assert_not_called()
+
+    def test_queued_action_never_opens_information_for_a_different_item(self):
+        for label in ('', '43'):
+            self.kodi.getInfoLabel.return_value = label
+            self.assertTrue(tv_info.open_info(show().params))
+        self.kodi.getInfoLabel.return_value = '42'
+        for route in ('episodes', 'play', 'related'):
+            self.assertFalse(tv_info.open_info(show(route).params))
+        self.kodi.getCondVisibility.return_value = False
+        tv_info.open_info(show().params)
+        self.kodi.executebuiltin.assert_not_called()
+
+
+class NextEpisodeTests(unittest.TestCase):
+    def test_only_the_info_dialog_limits_the_fallback_before_iteration(self):
+        # Reproduce the pinned ListUpNext fallback without network access.
+        source = '''def get_items(synced, episodes, **kwargs):
+        items = synced
+        if not items:
+            items = episodes
+            items = list(items) if items else []
+        return items
+'''
+        namespace = {}
+        exec(patch_up_next(source), namespace)
+        get_items = namespace['get_items']
+        episodes = iter(range(1, 1001))
+        self.assertEqual(get_items([], episodes, bingie_preview='1'), [1])
+        self.assertEqual(next(episodes), 2)
+        self.assertEqual(get_items([], iter(range(1, 1001))), list(range(1, 1001)))
+        self.assertEqual(get_items([20, 21], episodes, bingie_preview='1'), [20, 21])
+        self.assertEqual(next(episodes), 3)
+        self.assertEqual(get_items([], None, bingie_preview='1'), [])
+
+    def test_changed_or_ambiguous_upstream_source_stops_the_build(self):
+        line = '            items = list(items) if items else []'
+        for source in ('', line + '\n' + line):
+            with self.assertRaises(ValueError):
+                patch_up_next(source)

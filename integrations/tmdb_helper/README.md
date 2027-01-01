@@ -1,12 +1,20 @@
 # TMDb Bingie Helper for Bingie Experience
 
-Version 1.0.3.2, 31 December 2026. Modified by glasgowm148. Based on
+Version 1.0.3.3, 1 January 2027. Modified by glasgowm148. Based on
 [TMDb Bingie Helper 1.0.3 by jurialmunkey and Matke](https://github.com/matke-84/repository.bingie/tree/17b28087ea7113e9f02bd3709b0d7a92c39f8614/omega/plugin.video.tmdb.bingie.helper).
 This distribution and its modifications are GPL-3.0-or-later. The original
 license is in the installed add-on's LICENSE.txt.
 
 This is the same Kodi add-on ID. Updating it also updates the copy that other
 skins use. Ordinary directory requests still use the original provider code.
+
+## Open a show
+
+In **Skin settings → Video info dialog**, turn on **Open TV show information in TMDb Bingie Helper** to see the show details when you select a series. Choose **More Episodes** to browse it. The switch is off by default. It leaves Home widgets, movies, seasons, episodes and the helper's **Browse** action alone.
+
+The **Play** button needs just one next episode. When Trakt has no match, the info dialog asks the helper to prepare only the first episode of season one. Opening the season itself still lists all its episodes.
+
+## Sort a grid
 
 In Bingie Poster, press **Up** from the first row and choose **Highest rated**
 to rank the full list. **Original order** restores the provider ranking.
@@ -30,8 +38,8 @@ to rank the full list. **Original order** restores the provider ranking.
 ## Rebuild
 
 Run `python3 scripts/build_tmdb_helper.py` from the root of
-[bingie-companion](https://github.com/glasgowm148/bingie-companion/tree/tmdb-helper-v1.0.3.2).
-The builder verifies the upstream ZIP, adds the grid ordering module and
+[bingie-companion](https://github.com/glasgowm148/bingie-companion/tree/tmdb-helper-v1.0.3.3).
+The builder verifies the upstream ZIP, adds the grid ordering and TV information modules and
 this notice, updates the manifest and hooks into `items/container.py` to
-order results, preserve scores and finish empty directory requests. The ZIP includes the complete installed Python source.
+order results, preserve scores and finish empty directory requests. A hook in `items/router.py` opens information for marked shows. The fallback in `api/trakt/lists.py` honours the dialog’s single-episode request. The ZIP includes the complete installed Python source.
 The other Kodi add-ons and the Android components are separate packages.
