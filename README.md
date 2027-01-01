@@ -21,7 +21,10 @@ real TV test.
 1. Check your [Bingie Experience version](https://github.com/glasgowm148/skin.bingie#install).
    These controls need 2.0.2.16 or newer on Kodi 21, or the [Piers beta](https://github.com/glasgowm148/skin.bingie/tree/piers#install) on Kodi 22.
    Back up your layout before switching forks.
-2. In your Bingie repository, look under **Program add-ons → Bingie Companion**.
+2. In Bingie **2.0.2.29** (Kodi 21) or **2.1.0.17 beta** (Kodi 22) and later, open
+   **Skin settings → Companion setup**. Choose **Install Bingie Companion** or **Install both**
+   to include Kodi Manager. Both use the [Bingie File Manager source](https://glasgowm148.github.io/skin.bingie/).
+   On older skins, open **Program add-ons → Bingie Companion** in the Bingie repository.
    For manual installation, copy the [companion ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/script.bingie.companion-0.1.4.zip)
    to a location Kodi can open and select it under **Add-ons → Install from zip file**.
    If prompted, enable **Settings → System → Add-ons → Unknown sources** for the install.
@@ -44,9 +47,10 @@ not a substitute for Kodi profile locks or your PVR client's access controls.
 
 ## Voice search
 
-**Check the Manager version on the TV first.** If you have 0.7.42 or earlier, update
-from the [Kodi Manager File Manager source](https://glasgowm148.github.io/kodi-manager/)
-or use the [0.7.45 preview](https://github.com/glasgowm148/kodi-manager/releases/tag/v0.7.45).
+Open **Skin settings → Companion setup** and install both add-ons. If you already have
+Kodi Manager 0.7.42 or earlier, update it first. You can find it under **Services → Kodi Manager**
+in the Bingie repository. Existing [Kodi Manager repository](https://glasgowm148.github.io/kodi-manager/)
+users can keep their current update source.
 A separate computer or LAN access is unnecessary for on-device voice input.
 
 Voice requires Android API 26+, a microphone, a speech-recognition service and
@@ -58,13 +62,14 @@ are refused. A speech provider may need an internet connection. Other platforms 
 The app stores one token, so voice search works only in the Kodi profile whose Kodi Manager token
 was entered; other profiles keep typed search. Entering another profile's token replaces the stored one.
 
-1. Install the [signed Android voice app](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/kodivoice-0.1.2.apk)
+1. Scan the QR code in **Companion setup** or open the [voice setup page](https://glasgowm148.github.io/skin.bingie/voice/).
+   Install the [signed Android voice app](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/kodivoice-0.1.2.apk)
    on the TV using Android's package installer. It uses its own package ID, leaving
    an existing custom voice app and your current system assistant in place.
 2. Open **Kodi voice search setup** on the TV. Enter Kodi Manager's port and token privately there,
    then save. The token stays in the app's private storage; it is not included in backups or logs.
 3. In **Bingie Companion → Configure**, turn on **Enable Android voice helper**.
-   In **Skin settings → Home screen layout**, scroll to **Search** and enable
+   Back in **Companion setup** (or **Skin settings → Home screen layout → Search**), enable
    **Show voice search button (Bingie Companion)**. Open Bingie's search keyboard.
    From the letter **a**, press **Up** twice and select **Search by voice**.
 4. Allow the microphone when Android asks. Listening, partial recognition and errors appear in the
