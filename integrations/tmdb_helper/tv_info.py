@@ -20,10 +20,16 @@ def directory_items(container, items):
     # Kodi ignores skin onclick actions in its Videos window. A non-playable,
     # non-folder plugin entry is dispatched to the helper with handle -1.
     # Widget providers and the skin's sorted grid still need real folders.
-    enabled = (not container.is_widget and xbmc.getSkinDir() == 'skin.bingie'
+    enabled = (xbmc.getSkinDir() == 'skin.bingie'
                and xbmc.getCondVisibility('Skin.HasSetting(Bingie_TVShowInfo)'))
     native = enabled and xbmc.getCondVisibility('Window.IsActive(Videos)')
-    mark_shows = native or (enabled and xbmc.getCondVisibility('Window.IsActive(1172)'))
+    sorted_grid = enabled and xbmc.getCondVisibility('Window.IsActive(1172)')
+    # Next page inherits widget=true, which controls the provider's filters
+    # and page size. A whole-list sort starts over without a page number.
+    if container.is_widget and not container.parent_params.get('page'):
+        native = False
+        sorted_grid = sorted_grid and bool(container.parent_params.get('bingie_sort'))
+    mark_shows = native or sorted_grid
     result = []
     for item in items:
         if not item:

@@ -23,7 +23,7 @@ def show(route='seasons', **changes):
 
 class ShowInfoTests(unittest.TestCase):
     def setUp(self):
-        self.container = SimpleNamespace(is_widget=False)
+        self.container = SimpleNamespace(is_widget=False, parent_params={})
         self.kodi = Mock()
         self.kodi.getSkinDir.return_value = 'skin.bingie'
         self.kodi.getCondVisibility.return_value = True
@@ -51,6 +51,41 @@ class ShowInfoTests(unittest.TestCase):
         item = show()
         self.assertTrue(tv_info.directory_items(self.container, [item])[0][2])
         item.get_listitem.return_value.setProperty.assert_called_once_with('Bingie.TVInfo', '42')
+
+    def test_next_page_from_home_opens_info_and_preserves_the_next_tile(self):
+        params = dict(widget='true', page='2', info='trakt_trending', tmdb_type='tv')
+        container = SimpleNamespace(is_widget=True, parent_params=params.copy())
+        item, more = show(), show(next_page=3)
+        rows = tv_info.directory_items(container, [item, more])
+        self.assertFalse(rows[0][2])
+        self.assertTrue(rows[1][2])
+        item.get_listitem.return_value.setProperty.assert_called_once_with('Bingie.TVInfo', '42')
+        more.get_listitem.return_value.setProperty.assert_not_called()
+        self.assertEqual(container.parent_params, params)
+
+    def test_sorted_widget_results_keep_folders_and_open_info_even_on_page_one(self):
+        self.kodi.getCondVisibility.side_effect = lambda condition: condition in {
+            'Window.IsActive(1172)', 'Skin.HasSetting(Bingie_TVShowInfo)'}
+        for params in (dict(page='2'), dict(bingie_sort='rating.desc'), dict(page='3', bingie_sort='title.asc')):
+            with self.subTest(params=params):
+                container = SimpleNamespace(is_widget=True, parent_params=params)
+                item = show()
+                self.assertTrue(tv_info.directory_items(container, [item])[0][2])
+                item.get_listitem.return_value.setProperty.assert_called_once_with('Bingie.TVInfo', '42')
+
+    def test_widget_continuations_respect_the_active_window_skin_and_preference(self):
+        container = SimpleNamespace(is_widget=True, parent_params=dict(page='2'))
+        for window, skin, enabled in (('Home', 'skin.bingie', True), ('Videos', 'skin.bingie', False),
+                                      ('Videos', 'skin.estuary', True), ('1172', 'skin.bingie', False)):
+            with self.subTest(window=window, skin=skin, enabled=enabled):
+                self.kodi.getSkinDir.return_value = skin
+                conditions = {f'Window.IsActive({window})'}
+                if enabled:
+                    conditions.add('Skin.HasSetting(Bingie_TVShowInfo)')
+                self.kodi.getCondVisibility.side_effect = conditions.__contains__
+                item = show()
+                self.assertTrue(tv_info.directory_items(container, [item])[0][2])
+                item.get_listitem.return_value.setProperty.assert_not_called()
 
     def test_home_does_not_intercept_even_a_widget_without_a_widget_parameter(self):
         self.kodi.getCondVisibility.side_effect = lambda condition: condition == 'Skin.HasSetting(Bingie_TVShowInfo)'
