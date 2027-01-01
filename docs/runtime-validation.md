@@ -1,4 +1,17 @@
-# Reference Shield beta validation
+# Bingie Companion test results
+
+## Shield and emulator checks on 1 January 2027
+
+On an NVIDIA Shield running Kodi 22 RC1, a clean Kodi installation used the [public File Manager source](https://glasgowm148.github.io/skin.bingie/) and the Kodi 22 beta repository.
+
+- Bingie 2.1.0.17 loaded without either add-on. Cancelling the first prompt left both absent. Confirming both installed Companion 0.1.4 and Kodi Manager 0.7.45. The versions and voice button setting survived a restart.
+- Kodi Manager required authentication, left LAN access off and refused search requests until writes were enabled in the test profile.
+- The QR code decoded from the 4K screen. Kodi File Manager copied the signed APK with the expected checksum. Android accepted an in-place update from 0.1.0 to 0.1.2 with the same signer. The default assistant stayed unchanged.
+- Two presses of **Up** from **a** reached the voice button. A test phrase sent directly through Kodi Manager appeared verbatim in Bingie. The Shield microphone stayed unused.
+
+Separate [Android emulator runs on Kodi 21 and 22](https://github.com/glasgowm148/skin.bingie/actions/runs/53148027600) passed a fixed speech response through the signed app to Bingie. Live speech and the remote’s physical mic button still need human testing.
+
+## Reference Shield beta validation
 
 Date: 2026-10-17. Kodi 22.0-RC1, Bingie Experience 2.0.2.16, Kodi companion 0.1.1,
 Android voice app 0.1.0. The pre-existing navigation coordinator and Android assistant were

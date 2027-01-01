@@ -1,174 +1,116 @@
 # Bingie Companion
 
-Optional, reusable companions for [Bingie Experience](https://github.com/glasgowm148/skin.bingie).
-The skin owns its controls; these packages provide Android voice input, guide navigation and
-profile-local widgets. No accounts, channel lists, personal profiles or content providers are bundled.
+Combine **Continue Watching** from several add-ons, jump to another day in the TV guide or search Bingie by voice on Android TV. Choose the features you want for each Kodi profile.
 
-**[Download Bingie Companion 0.1.4 beta](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/script.bingie.companion-0.1.4.zip)** · [All assets and checksums](https://github.com/glasgowm148/bingie-companion/releases/tag/v0.1.4)
-
-Start with the Kodi companion. Only voice input needs the Android app and Kodi Manager.
-The separate profile coordinator is for advanced setups. Spoken recognition still needs a
-real TV test.
-
-| Package | Use |
-| --- | --- |
-| `script.bingie.companion` 0.1.4 | On-screen voice action/setup, guide day picker, configurable PVR rows, native profile-screen fallback below Kodi 22, and optional Continue Watching widgets; Kodi 20+ |
-| `io.github.glasgowm148.kodivoice` 0.1.2 | Android voice app with private on-TV configuration, Kodi Manager identity check and speech-provider feedback |
-| `script.kodi.live.tv` 1.3.1 | Advanced two-profile coordinator extracted from existing code; Android Kodi 22 relaunch requires the reviewed setup described below |
+[Install](#install-the-kodi-companion) · [Voice search](#voice-search) · [Continue Watching](#continue-watching) · [Live TV](#live-tv) · [Downloads](#downloads)
 
 ## Install the Kodi companion
 
-1. Check your [Bingie Experience version](https://github.com/glasgowm148/skin.bingie#install).
-   These controls need 2.0.2.16 or newer on Kodi 21, or the [Piers beta](https://github.com/glasgowm148/skin.bingie/tree/piers#install) on Kodi 22.
-   Back up your layout before switching forks.
-2. In Bingie **2.0.2.29** (Kodi 21) or **2.1.0.17 beta** (Kodi 22) and later, open
-   **Skin settings → Companion setup**. Choose **Install Bingie Companion** or **Install both**
-   to include Kodi Manager. Both use the [Bingie File Manager source](https://glasgowm148.github.io/skin.bingie/).
-   On older skins, open **Program add-ons → Bingie Companion** in the Bingie repository.
-   For manual installation, copy the [companion ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/script.bingie.companion-0.1.4.zip)
-   to a location Kodi can open and select it under **Add-ons → Install from zip file**.
-   If prompted, enable **Settings → System → Add-ons → Unknown sources** for the install.
-   Existing navigation helpers keep priority.
-3. Enable only the features you want in **Configure Skin → Experience options** or **Search**.
-   Without the companion, normal typed search, Kodi's guide and the skin's standard controls remain.
-   Enable the Kodi companion separately in each profile where you want it; other profiles keep
-   their existing fallback and voice choices.
+1. If you already use [Bingie Experience](https://github.com/glasgowm148/skin.bingie#install), open **Skin settings → Companion setup**. For a fresh install, [add Bingie in File Manager](https://github.com/glasgowm148/skin.bingie#install) first. The skin and both Kodi add-ons use one source.
+2. Choose **Install Bingie Companion** for the guide and widgets, or **Install both** for voice search. Confirm each Kodi prompt.
+3. Choose **Configure Bingie Companion** to set up this profile. Repeat for any other profile where you want these features.
 
-For ordinary widgets and typed search, see [Set up Bingie with your video add-on](https://github.com/glasgowm148/skin.bingie/blob/main/docs/getting-started.md).
+![Companion setup in Bingie with Install both, each individual install and the Android voice QR code](docs/screenshots/companion-setup.png)
 
-See [reference Shield validation](docs/runtime-validation.md) for the tested behavior and the
-remaining spoken-recognition acceptance checks.
+**Missing Companion setup?** The screen arrived in Bingie **2.0.2.29** on Kodi 21 and **2.1.0.17 beta** on Kodi 22. Update the skin or open **Install from repository → Bingie Experience Repository → Program add-ons → Bingie Companion**. On Kodi 22, choose **Bingie Experience Beta Repository**. The earlier companion controls work from 2.0.2.16 on Kodi 21 and on compatible Piers builds.
 
-For channel rows, choose **Choose channel rows** in Experience options. The picker uses the paths
-returned by Kodi's local VFS, including the actual group identifier. Cancelling leaves all rows unchanged.
-Settings are per Kodi profile. **Family mode** displays only the explicitly chosen rows and hides
-unrestricted channel/history rows; missing configuration leaves those rows empty. It is a UI filter,
-not a substitute for Kodi profile locks or your PVR client's access controls.
+For ordinary Home rows and typed search, follow the [Bingie setup guide](https://github.com/glasgowm148/skin.bingie/blob/main/docs/getting-started.md). These work without either companion.
 
 ## Voice search
 
-Open **Skin settings → Companion setup** and install both add-ons. If you already have
-Kodi Manager 0.7.42 or earlier, update it first. You can find it under **Services → Kodi Manager**
-in the Bingie repository. Existing [Kodi Manager repository](https://glasgowm148.github.io/kodi-manager/)
-users can keep their current update source.
-A separate computer or LAN access is unnecessary for on-device voice input.
+You need Android 8.0 or later, a microphone, an Android speech provider and **both Kodi add-ons** on the same TV. You can use the on-screen mic without changing your Android assistant. Leave **Allow LAN access** off if you only want voice search.
 
-Voice requires Android API 26+, a microphone, a speech-recognition service and
-[Kodi Manager](https://github.com/glasgowm148/kodi-manager) **0.7.43+** on the same TV, with Kodi
-Manager's **Enable writes** turned on (voice search is a write route; with writes off it is refused).
-The app verifies Kodi Manager's identity before it sends the token, so older Kodi Manager versions
-are refused. A speech provider may need an internet connection. Other platforms keep typed search.
+1. **Install the Android app.** Scan the QR code or open the [voice setup page](https://glasgowm148.github.io/skin.bingie/voice/). Transfer the APK to the TV, or copy it from **Kodi File manager → Bingie → voice** to a folder Android can open. Open the APK in an Android file manager and approve the install.
+2. **Set up Kodi Manager.** In **Companion setup → Configure Kodi Manager → Dashboard**, turn on **Enable writes** for the public 0.7.45 release. If your version offers **Allow voice search on this device when writes are off**, you can use that instead. Note the port (normally `8765`) and the **Auth token**. If you don’t know the masked token, set a private random value and keep a copy. Changing it signs out existing clients. Select **OK**.
+3. **Pair the TV app.** Select **Set up the Android voice app** and confirm. Enter the same port and token privately on the TV. Press **Back** once if the keyboard stays open, then **Down → Save on this TV**.
+4. **Show the button.** Open **Configure Bingie Companion**, turn on **Enable Android voice helper** and save. Back in **Companion setup**, turn on **Show voice search button (Bingie Companion)**.
+5. **Try a search.** From **a** on Bingie’s keyboard, press **Up** twice and select **Search by voice**. Allow the microphone when prompted. The final words appear in the normal results. Cancelling keeps your typed search.
 
-The app stores one token, so voice search works only in the Kodi profile whose Kodi Manager token
-was entered; other profiles keep typed search. Entering another profile's token replaces the stored one.
+![The two installed add-ons and the enabled Show voice search button setting on Android TV](docs/screenshots/voice-button.png)
 
-1. Scan the QR code in **Companion setup** or open the [voice setup page](https://glasgowm148.github.io/skin.bingie/voice/).
-   Install the [signed Android voice app](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/kodivoice-0.1.2.apk)
-   on the TV using Android's package installer. It uses its own package ID, leaving
-   an existing custom voice app and your current system assistant in place.
-2. Open **Configure Kodi Manager → Dashboard**. Enable writes and leave LAN access off for voice.
-   Note the port (normally 8765). If you don’t know the masked **Auth token**, set a private random
-   value and keep a copy. Changing it signs out existing clients. Select **OK**.
-   Choose **Set up the Android voice app** in Companion setup. Enter the same port and token
-   privately on the TV. If the keyboard stays open, press **Back** once to dismiss it. Press
-   **Down** and select **Save on this TV**.
-3. In **Bingie Companion → Configure**, turn on **Enable Android voice helper**.
-   Back in **Companion setup** (or **Skin settings → Home screen layout → Search**), enable
-   **Show voice search button (Bingie Companion)**. Open Bingie's search keyboard.
-   From the letter **a**, press **Up** twice and select **Search by voice**.
-4. Allow the microphone when Android asks. Listening, partial recognition and errors appear in the
-   voice overlay; the final words populate Bingie's existing search results through Kodi Manager.
-   Cancelling or a recognition failure leaves typed search intact. Starting from the on-screen mic
-   never changes your assistant role.
+**Using multiple profiles?** The Android app remembers one Manager token at a time. Voice works in the profile matching that token. Pairing a different profile replaces the saved token. Other profiles keep typed search.
 
-The remote's physical mic button is a separate opt-in: select this app as Android's assistant if
-your TV supports that choice. On Shield firmware that only exposes this through ADB, an experienced
-owner can use `adb shell cmd role add-role-holder android.app.role.ASSISTANT
-io.github.glasgowm148.kodivoice 0`. Record your previous assistant before changing it and restore that
-choice to undo. No installer or skin code grants permissions or takes this role automatically.
+**Privacy.** Your Android speech provider may send audio to its service. The TV app sends the recognised text to Kodi Manager on `127.0.0.1` after verifying its identity. Keep tokens out of screenshots, issues and chat.
 
-**Speech privacy:** audio is handled by the selected Android speech provider, commonly Google's
-service, and may be transmitted to that provider. Recognized text goes to Kodi Manager on
-`127.0.0.1` with bearer authentication. This project does not operate a speech or telemetry service.
-Do not put tokens in issue reports, screenshots or chat. The setup screen blocks screenshots.
+<details>
+<summary>Voice troubleshooting and the remote’s physical mic button</summary>
 
-Existing custom helper packages can be selected in Companion settings. They retain their own setup
-procedure. Do not uninstall or replace a working helper during a skin-only upgrade.
+- If the button is missing, check both switches in step 4 in the active profile. You can also find the button setting under **Skin settings → Home screen layout → Search**.
+- If search fails, check that Kodi Manager is running in that profile, the port and token match, and the profile allows voice requests. Versions before **0.7.43** lack the required identity check. Find the update under **Services → Kodi Manager** in the Bingie repository. Existing [Kodi Manager repository](https://glasgowm148.github.io/kodi-manager/) users can keep their update source.
+- If Android reports no recogniser, check the TV’s speech service and microphone permission. Some speech providers need internet access.
+- The remote’s physical mic button uses Android’s assistant selection. Changing it is optional. Record your previous assistant so you can restore it. On Shield firmware that exposes this only through ADB, experienced owners can use `adb shell cmd role add-role-holder android.app.role.ASSISTANT io.github.glasgowm148.kodivoice 0`.
+- If you already use a custom helper, keep it selected in Companion settings. Its pairing procedure may differ.
+
+</details>
 
 ## Continue Watching
 
-Add the widget folder:
+1. In **Configure Bingie Companion → Continue Watching (this Kodi profile only)**, enter up to three video folder URLs. Choose existing progress folders from your add-ons or Kodi library (`plugin://` or `videodb://`). Start with one folder you know contains an unfinished title.
+2. Point a Home widget at this combined folder.
 
-```text
-plugin://script.bingie.companion/?mode=continue
-```
+   ```text
+   plugin://script.bingie.companion/?mode=continue
+   ```
 
-In this add-on's settings, configure up to three video-folder URLs from add-ons you already use
-(`plugin://` or `videodb://`). Each source must already provide the appropriate Continue Watching
-listing. The widget rejects its own URL as a source to prevent recursive requests.
-No source is selected automatically. Requests run those add-ons' directory handlers.
-Original playback URLs and resume points are retained. Duplicates prefer a resumable item; completed
-items without a resume point are omitted. A failed source does not erase another source's results.
-If every configured source fails, the directory reports failure rather than caching a false empty list.
-Each source's reply is capped at 100 entries. Kodi applies that cap after the source add-on has built
-its whole listing, so it limits the reply size, not the source's work or response time.
-The add-on never imports another profile's settings or watch history.
+3. Return to Home and check that the unfinished title appears. Add more source folders as needed. Each profile has its own sources and history.
+
+The widget keeps the original playback links and resume points. For duplicates it prefers a resumable item. It omits completed titles without a resume point. With no sources configured, the row is empty.
+
+<details>
+<summary>How source failures and limits work</summary>
+
+The combined folder cannot be one of its own sources. Each request runs the source add-on’s directory handler. Kodi returns up to 100 entries per source after the add-on builds its list. One failed source leaves the others available. If every source fails, the widget reports a failure so a temporary outage won’t be cached as an empty list.
+
+</details>
+
+## Live TV
+
+Use your existing PVR client. In **Skin settings → Experience options**, select **Choose channel rows** and pick your groups. Cancelling leaves the old choices intact. The guide’s day picker uses Kodi’s **Future days to display** setting, up to seven days ahead, and keeps the same local time across daylight saving changes.
+
+**Family mode** shows only groups you chose for that profile and hides unrestricted channel and history rows. Missing groups leave their rows empty. Use Kodi profile locks or your PVR client’s restrictions to control access.
+
+## Downloads
+
+The Bingie repository handles updates through Kodi. For a manual Kodi install, use **Add-ons → Install from zip file**. If prompted, allow **Unknown sources** for that step. Android installs the APK separately.
+
+| Package | Download | When to use it |
+| --- | --- | --- |
+| `script.bingie.companion` 0.1.4 | [Kodi ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/script.bingie.companion-0.1.4.zip) | Main companion for Kodi 20+. Bingie’s menus target 21 and 22. |
+| `io.github.glasgowm148.kodivoice` 0.1.2 | [Signed APK](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/kodivoice-0.1.2.apk) | Android voice input only. |
+| `script.kodi.live.tv` 1.3.1 | [Coordinator ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/script.kodi.live.tv-1.3.1.zip) | Advanced two-profile installs only. Read the [requirements](#advanced-profile-coordinator) before replacing a helper. |
+
+[Release notes and checksums](https://github.com/glasgowm148/bingie-companion/releases/tag/v0.1.4) · [NVIDIA Shield test results](docs/runtime-validation.md) · [Android emulator checks](https://github.com/glasgowm148/skin.bingie/actions/runs/53148027600)
 
 ## Advanced profile coordinator
 
-The [advanced coordinator ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/script.kodi.live.tv-1.3.1.zip)
-is optional and retains the existing helper ID for compatible integrations.
-Do not install it over an existing customized helper merely to get voice search; the main companion
-does not need it. Back up the existing helper and its add-on data before any deliberate replacement.
+You can skip this package for voice, widgets and guide navigation. The ordinary companion gives an existing coordinator priority. Otherwise it opens Kodi’s login screen on versions below 22 and explains the limitation on Kodi 22 and unrecognised builds.
 
-Its cooperative profile-switch protocol is reused from the maintained navigation code. Only add-ons
-that opt in by shipping `profile_transition.py` in their installed folder are asked to drain and
-awaited; a participant's missing acknowledgement cancels the switch. Stock add-ons are neither awaited
-nor disabled/re-enabled during recovery; Kodi stops them normally. Before stopping anything, the
-relaunch path checks the destination profile, its lock, the launcher token and the helper files.
-On the direct path (Kodi 21 and earlier) every enabled PVR client is paused and restored; no
-particular PVR add-on is required.
-On Android Kodi 22.0-BETA2/RC1 it also requires the separately built, privately configured
-[profile-relaunch kit](https://github.com/glasgowm148/nvidia-MCP/tree/main/contrib/profile-relaunch).
-No launcher token or helper signing key is shipped here. Locked profiles are refused by the relaunch
-path. Other Kodi 22 builds are refused until reviewed; native profile loading is never attempted there.
-Playback must be stopped first. The ordinary companion preserves an existing coordinator and otherwise
-uses Kodi's native login screen on every Kodi below 22; on Kodi 22 and unrecognised builds it explains
-the limitation and cancels.
+The optional `script.kodi.live.tv` package shares the ID of older customised helpers. **Back up the existing helper and its add-on data before replacing it.** Stop playback before switching.
 
-Provider/account patches, IPTV relay startup checks and reliability diagnostics remain outside these
-packages. The guide and day picker work with the PVR client configured by the owner.
+- **Kodi 21 and earlier.** The direct switch pauses and restores enabled PVR clients.
+- **Android Kodi 22.0 Beta 2 and RC1.** Switching requires the separately built and privately configured [profile relaunch kit](https://github.com/glasgowm148/nvidia-MCP/tree/main/contrib/profile-relaunch). The coordinator checks the destination, locks, launcher token and files before stopping anything. It refuses locked profiles and unreviewed Kodi 22 builds. No launcher token or signing key ships here.
+
+Only add-ons that include `profile_transition.py` take part in the shutdown handshake. If a participant fails to acknowledge the request, the switch is cancelled. Kodi handles ordinary add-ons normally. Provider patches and IPTV relay startup checks are maintained separately.
 
 ## Build and validate
 
-Python 3.9+; no third-party Python packages are needed for unit tests or Kodi ZIP builds:
+Python 3.9 or later is sufficient for the tests and both Kodi ZIPs.
 
 ```sh
 python -m unittest discover -s tests -q
 python scripts/build.py
 ```
 
-The build is deterministic: it recreates the two Kodi ZIPs in `dist/` and does not contact Kodi
-or the network. Run it after changing add-on files, then inspect the generated checksums before
-publishing. Unit tests use Kodi fakes only; they do not prove behavior on a real Shield.
+The build creates reproducible ZIPs in `dist/`, including `dist/script.bingie.companion-0.1.4.zip`, with adjacent SHA-256 files. The unit tests use Kodi fakes. See the [runtime checks](docs/runtime-validation.md) for results from real hardware.
 
-The Android build also needs a JDK 11+ and Android SDK build-tools 34.0.0 / platform android-30:
+The Android app needs a JDK 11+, SDK build-tools 34.0.0 and platform android-30.
 
 ```sh
 python android/voice-search/build.py --sdk /path/to/android-sdk --java-home /path/to/jdk
 ```
 
-The day picker offers today plus the number of future days set in Kodi's guide settings
-(**Future days to display**, at most seven) and keeps the same local time across daylight-saving changes.
+The build writes `output/voice-search/kodivoice-0.1.2.apk` and a checksum. Keep the signing key in `~/.local/share/bingie-companion/signing/` private. Updates need the original key. A local build or CI build with a different key cannot update the public APK in place.
 
-The main outputs are `dist/script.bingie.companion-0.1.4.zip` and
-`output/voice-search/kodivoice-0.1.2.apk`. Each has an adjacent SHA-256 file.
-A self-signed build uses a different key, so it cannot update the release APK in place.
-The voice app's signing key is generated outside the repository in
-`~/.local/share/bingie-companion/signing/`. Keep it privately for future signed updates.
-CI-generated APKs use disposable keys and are compile checks, not release updates.
-The advanced coordinator's client DEX and Java/shell sources are included; its matching Android
-server and build procedure live in the linked relaunch kit.
+The advanced coordinator includes its client DEX and Java and shell sources. Its server and build instructions are in the relaunch kit.
 
-MIT license. Extracted and generalized from locally maintained Kodi navigation/voice code by
-glasgowm148. The Bingie skin remains separately GPL v2 licensed with its upstream attribution.
+MIT license. Extracted from Kodi navigation and voice code maintained by glasgowm148. The [Bingie skin](https://github.com/glasgowm148/skin.bingie) retains its upstream credits and GPL v2 licence.
