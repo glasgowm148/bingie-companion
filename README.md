@@ -66,8 +66,11 @@ was entered; other profiles keep typed search. Entering another profile's token 
    Install the [signed Android voice app](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/kodivoice-0.1.2.apk)
    on the TV using Android's package installer. It uses its own package ID, leaving
    an existing custom voice app and your current system assistant in place.
-2. Open **Kodi voice search setup** on the TV. Enter Kodi Manager's port and token privately there,
-   then save. The token stays in the app's private storage; it is not included in backups or logs.
+2. Open **Configure Kodi Manager → Dashboard**. Enable writes and leave LAN access off for voice.
+   Note the port (normally 8765). If you don’t know the masked **Auth token**, set a private random
+   value and keep a copy. Changing it signs out existing clients. Select **OK**.
+   Choose **Set up the Android voice app** in Companion setup. Enter the same port and token
+   privately on the TV and select **Save on this TV**.
 3. In **Bingie Companion → Configure**, turn on **Enable Android voice helper**.
    Back in **Companion setup** (or **Skin settings → Home screen layout → Search**), enable
    **Show voice search button (Bingie Companion)**. Open Bingie's search keyboard.
