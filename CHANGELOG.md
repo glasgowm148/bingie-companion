@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.5 (unreleased)
+
+- Continue Watching keeps remakes separate when Kodi supplies a year. A placeholder TMDb ID can no longer make unrelated titles disappear. Episode numbers match across text and integer values, including season zero.
+- Avoid logging provider error text that may contain a private playback link.
+
 ## 0.1.4 beta — 2026-12-31
 
 - The optional Android voice app 0.1.2 scrolls the setup form to keep Save and its confirmation visible at large text sizes. It reports storage errors, preserves password masking and supports the keyboard Done action.

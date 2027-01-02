@@ -193,6 +193,33 @@ class VoiceTests(unittest.TestCase):
 
 
 class ContinueWatchingTests(unittest.TestCase):
+    def test_placeholder_ids_cannot_merge_unrelated_films(self):
+        for invalid in ('0', '000', -1, 'n/a', True, ['2']):
+            with self.subTest(invalid=invalid):
+                rows = [{'title': name, 'uniqueid': {'tmdb': invalid}, 'file': 'plugin://a/' + name}
+                        for name in ('North', 'South')]
+                self.assertEqual(continuing.merge([rows]), rows)
+
+    def test_remakes_with_the_same_title_keep_their_own_resume_points(self):
+        films = [{'file': 'plugin://a/' + str(year), 'title': 'Dune', 'year': year}
+                 for year in [1984, 2021]]
+        newer = dict(films[1], file='plugin://b/?id=2%26part', resume={'position': 15})
+        kodi = Kodi(replies={'plugin://a/': {'files': films}, 'plugin://b/': {'files': [newer]}})
+        result, failures = continuing.load_rows(kodi, addon({'source1': 'plugin://a/', 'source2': 'plugin://b/'}))
+        self.assertIn('year', kodi.calls[0]['params']['properties'])
+        self.assertEqual((result, failures), ([films[0], newer], 0))
+
+    def test_normalise_episode_numbers_and_keep_specials_separate(self):
+        item = {'showtitle': 'Series', 'season': 0, 'episode': 3, 'file': 'plugin://a/'}
+        other = dict(item, file='plugin://b/', season='0', episode='03', resume={'position': 14})
+        regular = dict(item, file='plugin://c/', season=1)
+        self.assertEqual(continuing.merge([[item, regular], [other]]), [other, regular])
+
+    def test_incomplete_episode_numbers_do_not_collapse_the_entire_show(self):
+        rows = [{'showtitle': 'Series', 'title': name, 'season': 1, 'episode': -1, 'file': 'plugin://a/' + name}
+                for name in ('Pilot', 'Finale')]
+        self.assertEqual(continuing.merge([rows]), rows)
+
     def test_no_provider_or_network_source_is_enabled_by_default(self):
         kodi = Kodi()
         self.assertEqual(continuing.load_rows(kodi, addon()), ([], 0))
@@ -263,7 +290,7 @@ class FakePlugin:
 
         def add(handle, url, li, isFolder=False):
             if url == fail_on:
-                raise RuntimeError('synthetic listing failure')
+                raise RuntimeError('could not load ' + url)
             self.items.append(url)
         plugin.addDirectoryItem = add
         self.modules['xbmcgui'].ListItem = lambda **kw: Mock()
@@ -352,7 +379,9 @@ class ServeTests(unittest.TestCase):
         plugin = FakePlugin(kodi, {'source1': 'plugin://b/'}, fail_on='plugin://b/2')
         self.assertEqual(plugin.serve(), [(7, False)])
         self.assertEqual(plugin.items, ['plugin://b/1'])
-        self.assertIn('synthetic listing failure', plugin.log.call_args[0][0])
+        message = plugin.log.call_args[0][0]
+        self.assertIn('RuntimeError', message)
+        self.assertNotIn('plugin://', message)
 
     def test_settings_and_unknown_modes_end_once(self):
         self.assertEqual(FakePlugin(Kodi(), {}).serve('settings'), [(7, True)])

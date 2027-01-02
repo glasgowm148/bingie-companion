@@ -101,7 +101,7 @@ python -m unittest discover -s tests -q
 python scripts/build.py
 ```
 
-The build creates reproducible ZIPs in `dist/`, including `dist/script.bingie.companion-0.1.4.zip`, with adjacent SHA-256 files. The unit tests use Kodi fakes. See the [runtime checks](docs/runtime-validation.md) for results from real hardware.
+The source build of `script.bingie.companion` 0.1.5 creates `dist/script.bingie.companion-0.1.5.zip` and a SHA-256 checksum. The links above point to published packages. The unit tests use Kodi fakes. See the [runtime checks](docs/runtime-validation.md) for results from real hardware.
 
 The Android app needs a JDK 11+, SDK build-tools 34.0.0 and platform android-30.
 

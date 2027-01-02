@@ -1,7 +1,6 @@
 """Merge explicitly configured video folders without accounts or shared profile state."""
 import math
 import re
-import traceback
 from urllib.parse import urlsplit
 
 from .common import rpc
@@ -47,30 +46,31 @@ def _text(row, *keys):
     return ''
 
 
-def _playcount(row):
-    value = row.get('playcount')
+def _number(value):
+    """Kodi may return the same non-negative number as text or an integer."""
     if isinstance(value, str) and value.isdecimal() and len(value) <= 10:
         value = int(value)
     return value if type(value) is int and 0 <= value <= 2147483647 else None
 
 
 def item_key(item):
-    unique = item.get('uniqueid') or {}
-    if isinstance(unique, dict) and unique.get('tmdb'):
-        identity = ('tmdb', str(unique['tmdb']))
-    else:
-        identity = ('title', _text(item, 'showtitle', 'title', 'label').casefold())
-    if not identity[1]:
-        return ('file', item.get('file'))
-    # JSON-RPC extensions occasionally return null, strings, or arrays here.
-    # Keep malformed values from making the de-duplication dictionary fail.
-    def hashable(value):
-        try:
-            hash(value)
-        except TypeError:
-            return repr(value)
-        return value
-    return identity + (hashable(item.get('season')), hashable(item.get('episode')))
+    unique = item.get('uniqueid')
+    tmdb = _number(unique.get('tmdb')) if isinstance(unique, dict) else None
+    season, episode = _number(item.get('season')), _number(item.get('episode'))
+    show = _text(item, 'showtitle').strip().casefold()
+    title = _text(item, 'title', 'label').strip().casefold()
+    kind = item.get('type')
+    if kind == 'episode' or (kind != 'movie' and (show or episode is not None)):
+        # Some providers use the series ID for every episode. Without episode
+        # numbers we cannot safely identify a duplicate across two folders.
+        if season is None or episode is None or not (tmdb or show or title):
+            return ('file', item['file'])
+        return ('episode', tmdb or show or title, season, episode)
+    if tmdb:
+        return ('tmdb', tmdb)
+    if title:
+        return ('title', title, _number(item.get('year')) or None)
+    return ('file', item['file'])
 
 
 def merge(rows):
@@ -80,7 +80,7 @@ def merge(rows):
         for item in items:
             if not isinstance(item, dict) or not _text(item, 'file'):
                 continue
-            if _playcount(item) and not resume_position(item):
+            if _number(item.get('playcount')) and not resume_position(item):
                 continue
             key = item_key(item)
             if key not in found:
@@ -107,7 +107,7 @@ def load_rows(xbmc, addon):
             # only the size of the reply, not the work done by that add-on or the request's duration.
             result = rpc(xbmc, 'Files.GetDirectory', directory=source, media='video',
                             limits={'start': 0, 'end': 100},
-                            properties=['title', 'showtitle', 'season', 'episode', 'playcount',
+                            properties=['title', 'year', 'showtitle', 'season', 'episode', 'playcount',
                                         'resume', 'art', 'uniqueid'])
             if not isinstance(result, dict):
                 raise ValueError('Invalid directory result')
@@ -133,9 +133,10 @@ def add_items(xbmcgui, xbmcplugin, handle, rows):
         info.setTitle(_text(row, 'title', 'label'))
         info.setTvShowTitle(_text(row, 'showtitle'))
         for key, setter in (('season', info.setSeason), ('episode', info.setEpisode)):
-            if type(row.get(key)) is int and -1 <= row[key] <= 2147483647:
-                setter(row[key])
-        count = _playcount(row)
+            number = _number(row.get(key))
+            if number is not None:
+                setter(number)
+        count = _number(row.get('playcount'))
         if count is not None:
             info.setPlaycount(count)
         position = resume_position(row)
@@ -164,8 +165,9 @@ def serve(handle, mode):
             add_items(xbmcgui, xbmcplugin, handle, rows)
             # Do not mark a failed request as an authoritative empty successful folder/cache.
             succeeded = bool(rows) or not failures
-    except Exception:
-        xbmc.log('[Bingie Companion] Continue Watching failed:\n' + traceback.format_exc(), xbmc.LOGERROR)
+    except Exception as exc:
+        # Provider exceptions can include the complete signed playback URL.
+        xbmc.log('[Bingie Companion] Continue Watching failed (%s)' % type(exc).__name__, xbmc.LOGERROR)
         succeeded = False
     finally:
         xbmcplugin.endOfDirectory(handle, succeeded=succeeded, cacheToDisc=False)
