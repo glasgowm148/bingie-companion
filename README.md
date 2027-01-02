@@ -21,7 +21,7 @@ For ordinary Home rows and typed search, follow the [Bingie setup guide](https:/
 You need Android 8.0 or later, a microphone, an Android speech provider and **both Kodi add-ons** on the same TV. You can use the on-screen mic without changing your Android assistant. Leave **Allow LAN access** off if you only want voice search.
 
 1. **Install the Android app.** Scan the QR code or open the [voice setup page](https://glasgowm148.github.io/skin.bingie/voice/). Transfer the APK to the TV, or copy it from **Kodi File manager → Bingie → voice** to a folder Android can open. Open the APK in an Android file manager and approve the install.
-2. **Set up Kodi Manager.** In **Companion setup → Configure Kodi Manager → Dashboard**, turn on **Enable writes** for the public 0.7.45 release. If your version offers **Allow voice search on this device when writes are off**, you can use that instead. Note the port (normally `8765`) and the **Auth token**. If you don’t know the masked token, set a private random value and keep a copy. Changing it signs out existing clients. Select **OK**.
+2. **Set up Kodi Manager.** In **Companion setup → Configure Kodi Manager → Dashboard**, turn on **Allow voice search on this device when writes are off**. Leave **Enable writes** and **Allow LAN access** off if you only need voice on this TV. If the option is missing, update Kodi Manager to 0.7.46 or later. Note the port (normally `8765`) and the **Auth token**. If you don’t know the masked token, set a private random value and keep a copy. Changing it signs out existing clients. Select **OK**.
 3. **Pair the TV app.** Select **Set up the Android voice app** and confirm. Enter the same port and token privately on the TV. Press **Back** once if the keyboard stays open, then **Down → Save on this TV**.
 4. **Show the button.** Open **Configure Bingie Companion**, turn on **Enable Android voice helper** and save. Back in **Companion setup**, turn on **Show voice search button (Bingie Companion)**.
 5. **Try a search.** From **a** on Bingie’s keyboard, press **Up** twice and select **Search by voice**. Allow the microphone when prompted. The final words appear in the normal results. Cancelling keeps your typed search.
@@ -75,11 +75,11 @@ The Bingie repository handles updates through Kodi. For a manual Kodi install, u
 
 | Package | Download | When to use it |
 | --- | --- | --- |
-| `script.bingie.companion` 0.1.4 | [Kodi ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/script.bingie.companion-0.1.4.zip) | Main companion for Kodi 20+. Bingie’s menus target 21 and 22. |
-| `io.github.glasgowm148.kodivoice` 0.1.2 | [Signed APK](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/kodivoice-0.1.2.apk) | Android voice input only. |
-| `script.kodi.live.tv` 1.3.1 | [Coordinator ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.4/script.kodi.live.tv-1.3.1.zip) | Advanced two-profile installs only. Read the [requirements](#advanced-profile-coordinator) before replacing a helper. |
+| `script.bingie.companion` 0.1.5 | [Kodi ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.5/script.bingie.companion-0.1.5.zip) | Main companion for Kodi 20+. Bingie’s menus target 21 and 22. |
+| `io.github.glasgowm148.kodivoice` 0.1.2 | [Signed APK](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.5/kodivoice-0.1.2.apk) | Android voice input only. |
+| `script.kodi.live.tv` 1.3.1 | [Coordinator ZIP](https://github.com/glasgowm148/bingie-companion/releases/download/v0.1.5/script.kodi.live.tv-1.3.1.zip) | Advanced two-profile installs only. Read the [requirements](#advanced-profile-coordinator) before replacing a helper. |
 
-[Release notes and checksums](https://github.com/glasgowm148/bingie-companion/releases/tag/v0.1.4) · [NVIDIA Shield test results](docs/runtime-validation.md) · [Android emulator checks](https://github.com/glasgowm148/skin.bingie/actions/runs/53148027600)
+[Release notes and checksums](https://github.com/glasgowm148/bingie-companion/releases/tag/v0.1.5) · [NVIDIA Shield test results](docs/runtime-validation.md) · [Android emulator checks](https://github.com/glasgowm148/skin.bingie/actions/runs/53148027600)
 
 ## Advanced profile coordinator
 

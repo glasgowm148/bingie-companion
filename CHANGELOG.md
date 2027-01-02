@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.5 (unreleased)
+## 0.1.5 beta — 2027-01-02
 
 - Continue Watching keeps remakes separate when Kodi supplies a year. A placeholder TMDb ID can no longer make unrelated titles disappear. Episode numbers match across text and integer values, including season zero.
 - Avoid logging provider error text that may contain a private playback link.

@@ -1,5 +1,15 @@
 # Bingie Companion test results
 
+## NVIDIA Shield running Kodi 22 RC1 on 2 January 2027
+
+A clean Kodi profile installed Bingie 2.1.0.20, TMDb Bingie Helper 1.0.3.5, Companion 0.1.5 and Kodi Manager 0.7.46 from a staged repository. The four downloaded ZIPs matched the release candidates.
+
+- Cancelled **Install both** and verified that neither companion was present. Confirmed each prompt on the next attempt. Both add-ons and the voice setting survived a restart.
+- Combined two synthetic Continue Watching folders. The widget kept two same-title films from different years and two episodes without numbers. It preferred the duplicate with a 120-second resume point, preserved the original targets and skipped a finished film.
+- Decoded the setup QR code at 3840 × 2160. Reached the voice button with two presses of **Up**. An authenticated test phrase appeared in Bingie after enabling voice on this device. LAN access and dashboard edits stayed off. Manager rejected requests without authentication and refused history edits.
+
+We left the microphone off. These checks cover delivery of recognised text and do not measure speech recognition.
+
 ## Shield and emulator checks on 1 January 2027
 
 On an NVIDIA Shield running Kodi 22 RC1, a clean Kodi installation used the [public File Manager source](https://glasgowm148.github.io/skin.bingie/) and the Kodi 22 beta repository.
