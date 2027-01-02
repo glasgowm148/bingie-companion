@@ -7,6 +7,7 @@ import re
 PUBLIC = {'trakt_popular': 'popular', 'trakt_trending': 'trending'}
 SYNC = {'trakt_watchlist': 'watchlist', 'trakt_collection': 'collection', 'trakt_history': 'watched'}
 RECOMMENDATIONS = 'trakt_recommendations'
+CACHE_FORMAT = 2  # Older snapshots may contain unvalidated sort keys.
 FILTERS = ('genres', 'years', 'query', 'languages', 'countries', 'runtimes', 'studio_ids')
 TMDB_KEYS = {
     'movie': {'title': 'title', 'year': 'primary_release_date', 'rating': 'vote_average'},
@@ -37,6 +38,27 @@ def ordered(rows, field, direction):
     return sorted(present, key=key, reverse=direction == 'desc') + missing
 
 
+def chart_row(entry, kind):
+    """Validate the sort keys before they can enter the shared chart cache."""
+    media = entry.get(kind, entry) if isinstance(entry, dict) else None
+    if not isinstance(media, dict):
+        raise IncompleteList('invalid chart entry')
+    ids, title, year = media.get('ids'), media.get('title'), media.get('year')
+    date = media.get('released') or media.get('first_aired') or ''
+    rating, votes = media.get('rating'), media.get('votes') or 0
+    if not isinstance(ids, dict) or type(ids.get('trakt')) is not int or ids['trakt'] <= 0:
+        raise IncompleteList('invalid Trakt ID')
+    if ids.get('tmdb') and (type(ids['tmdb']) is not int or ids['tmdb'] < 0):
+        raise IncompleteList('invalid TMDb ID')
+    if not isinstance(title, str) or not isinstance(date, str) or (year is not None and type(year) is not int):
+        raise IncompleteList('invalid title or date')
+    if rating is not None and (type(rating) not in (int, float) or not 0 <= rating <= 10):
+        raise IncompleteList('invalid rating')
+    if type(votes) is not int or votes < 0:
+        raise IncompleteList('invalid vote count')
+    return {'ids': ids, 'title': title, 'year': year, 'date': date[:10], 'rating': rating, 'votes': votes}
+
+
 def fetch_chart(request, path, kind, filters, cancelled, *, personal=False, limit=250):
     """Follow the actual page count. Keep only small sort keys and provider IDs."""
     rows = {}
@@ -60,6 +82,8 @@ def fetch_chart(request, path, kind, filters, cancelled, *, personal=False, limi
             pages = int(headers['X-Pagination-Page-Count'])
             total = int(headers['X-Pagination-Item-Count'])
             current = int(headers['X-Pagination-Page'])
+        if personal and page == current == 1 and pages in (0, 1) and total == 0 and not entries:
+            return []
         if expected is None:
             expected = (pages, total)
         # These finite charts normally take 2–5 calls. Refuse unbounded feeds
@@ -69,12 +93,8 @@ def fetch_chart(request, path, kind, filters, cancelled, *, personal=False, limi
         if (pages, total) != expected or current != page or not entries:
             raise ChangedChart('pagination changed at page %d' % page)
         for entry in entries:
-            media = entry.get(kind, entry)
-            ids = media['ids']
-            rows.setdefault(ids['trakt'], {
-                'ids': ids, 'title': media['title'], 'year': media.get('year'),
-                'date': (media.get('released') or media.get('first_aired') or '')[:10],
-                'rating': media['rating'], 'votes': media.get('votes', 0)})
+            row = chart_row(entry, kind)
+            rows.setdefault(row['ids']['trakt'], row)
         if page == pages:
             break
         page += 1
@@ -94,7 +114,7 @@ def chart(api, info, kind, params):
     path = f'{kind}s/{PUBLIC[info]}'
     # Reuse one complete snapshot across pages, directions and sort methods.
     # Personal lists never enter this cache.
-    key = hashlib.sha256(json.dumps([path, filters], sort_keys=True).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps([CACHE_FORMAT, path, filters], sort_keys=True).encode()).hexdigest()
     cache = BasicCache(filename='grid-order.db')
     rows = cache.get_cache(key)
     if rows:

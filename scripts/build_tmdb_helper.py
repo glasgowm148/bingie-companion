@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1] / 'integrations/tmdb_helper'
 ADDON = 'plugin.video.tmdb.bingie.helper'
-VERSION = '1.0.3.4'
+VERSION = '1.0.3.5'
 SOURCE = ('https://raw.githubusercontent.com/matke-84/repository.bingie/'
           '17b28087ea7113e9f02bd3709b0d7a92c39f8614/omega/'
           f'{ADDON}/{ADDON}-1.0.3.zip')

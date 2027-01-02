@@ -19,7 +19,9 @@ def _show_id(item):
 def cache_to_disc(container):
     # Kodi reuses slow listings without running the plugin. A cached series
     # would keep its old folder action after the user changes the switch.
-    return not (container.container_content == 'tvshows' and xbmc.getSkinDir() == 'skin.bingie'
+    # Mixed lists take their content type from the most frequent item.
+    has_shows = container.container_content == 'tvshows' or getattr(container, 'bingie_has_shows', False)
+    return not (has_shows and xbmc.getSkinDir() == 'skin.bingie'
                 and xbmc.getCondVisibility('Window.IsActive(Videos)'))
 
 
@@ -27,8 +29,8 @@ def directory_items(container, items):
     # Kodi ignores skin onclick actions in its Videos window. A non-playable,
     # non-folder plugin entry is dispatched to the helper with handle -1.
     # Widget providers and the skin's sorted grid still need real folders.
-    enabled = (xbmc.getSkinDir() == 'skin.bingie'
-               and xbmc.getCondVisibility('Skin.HasSetting(Bingie_TVShowInfo)'))
+    bingie = xbmc.getSkinDir() == 'skin.bingie'
+    enabled = bingie and xbmc.getCondVisibility('Skin.HasSetting(Bingie_TVShowInfo)')
     native = enabled and xbmc.getCondVisibility('Window.IsActive(Videos)')
     sorted_grid = enabled and xbmc.getCondVisibility('Window.IsActive(1172)')
     # Next page inherits widget=true, which controls the provider's filters
@@ -42,8 +44,10 @@ def directory_items(container, items):
         if not item:
             continue
         url, entry, folder = item.get_url(), item.get_listitem(), item.is_folder
-        show_id = _show_id(item) if mark_shows else None
+        show_id = _show_id(item) if bingie else None
         if show_id:
+            container.bingie_has_shows = True
+        if show_id and mark_shows:
             entry.setProperty(MARKER, show_id)
             folder = not native
         result.append((url, entry, folder))

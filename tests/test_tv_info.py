@@ -55,6 +55,20 @@ class ShowInfoTests(unittest.TestCase):
             self.assertFalse(tv_info.cache_to_disc(self.container))
             self.assertEqual(tv_info.directory_items(self.container, [show()])[0][2], not enabled)
 
+    def test_mixed_lists_with_show_actions_rebuild_even_when_movies_outnumber_shows(self):
+        # The helper labels this list 'movies' based on the largest group.
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                conditions = {'Window.IsActive(Videos)'}
+                if enabled:
+                    conditions.add('Skin.HasSetting(Bingie_TVShowInfo)')
+                self.kodi.getCondVisibility.side_effect = conditions.__contains__
+                container = SimpleNamespace(is_widget=False, container_content='movies')
+                film = show('details', infolabels={'mediatype': 'movie'})
+                rows = tv_info.directory_items(container, [film, show(), film])
+                self.assertEqual([row[2] for row in rows], [True, not enabled, True])
+                self.assertFalse(tv_info.cache_to_disc(container))
+
     def test_other_directory_caches_stay_available(self):
         for content, skin, native in (('movies', 'skin.bingie', True), ('seasons', 'skin.bingie', True),
                                       ('tvshows', 'skin.estuary', True), ('tvshows', 'skin.bingie', False)):

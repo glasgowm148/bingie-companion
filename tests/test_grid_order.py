@@ -69,7 +69,8 @@ class ChartTests(unittest.TestCase):
             self.assertEqual([k['limit'] for k in calls], [250] * 3 + [200] * 3)
             self.assertTrue(all(k['genres'] == 'action' for k in calls))
             self.assertEqual(cache.set_cache.call_args.args[0], rows)
-            for replies in ([None], shifted * 2):
+            bad_rating = batch(3, [dict(record(13), rating='unknown')], 3)
+            for replies in ([None], shifted * 2, [*fresh[:2], bad_rating], [batch(1, [None], 3)]):
                 cache.set_cache.reset_mock()
                 api.get_response.reset_mock()
                 api.get_response.side_effect = replies
@@ -77,6 +78,15 @@ class ChartTests(unittest.TestCase):
                     grid.chart(api, 'trakt_popular', 'movie', {})
                 self.assertEqual(api.get_response.call_count, len(replies))
                 cache.set_cache.assert_not_called()
+
+    def test_empty_recommendations_are_not_a_failed_request(self):
+        for headers in ({}, {'X-Pagination-Page': '1', 'X-Pagination-Page-Count': '0',
+                             'X-Pagination-Item-Count': '0'}):
+            with self.subTest(headers=headers):
+                response = SimpleNamespace(headers=headers, json=lambda: [])
+                rows = grid.fetch_chart(Mock(return_value=response), 'recommendations/movies', 'movie',
+                                        {}, lambda: False, personal=True)
+                self.assertEqual(rows, [])
 
     def test_only_recommendations_can_be_a_single_unpaginated_response(self):
         fetch = Mock(return_value=SimpleNamespace(headers={}, json=lambda: [record(4)]))
